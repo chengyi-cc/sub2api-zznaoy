@@ -958,6 +958,13 @@ export default {
       searchModels: 'Search models...',
       noMatchingModels: 'No matching models',
       fillRelatedModels: 'Sync latest supported models',
+      anthropicUpstreamProtocol: {
+        label: 'Upstream protocol',
+        messages: 'Messages (native)',
+        chatCompletions: 'Chat Completions',
+        messagesHint: 'The upstream exposes the native /v1/messages endpoint (default).',
+        chatCompletionsHint: 'The upstream only supports /v1/chat/completions: the gateway converts Messages requests to Chat Completions transparently. Claude-only features such as cache_control and thinking are dropped or degraded, and count_tokens reports unsupported.'
+      },
       syncUpstreamModels: 'Sync upstream supported models',
       syncUpstreamModelsLoading: 'Syncing upstream...',
       syncUpstreamModelsSuccess: 'Synced {count} new model(s) from upstream ({total} upstream total)',

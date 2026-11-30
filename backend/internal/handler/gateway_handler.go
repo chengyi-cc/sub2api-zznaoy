@@ -929,8 +929,13 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 			}
 			// 记录 Forward 前已写入字节数，Forward 后若增加则说明 SSE 内容已发，禁止 failover
 			writerSizeBeforeForward := c.Writer.Size()
+			setActualUpstreamEndpoint(c, "")
 			if account.Platform == service.PlatformAntigravity && account.Type != service.AccountTypeAPIKey {
 				result, err = h.antigravityGatewayService.Forward(requestCtx, c, account, attemptBody, hasBoundSession)
+			} else if account.UsesAnthropicChatCompletionsUpstream() && h.openAIGatewayService != nil {
+				// 上游只支持 Chat Completions 的 Claude API Key 账号：Messages ⇄ Chat Completions 转换。
+				setActualUpstreamEndpoint(c, service.AnthropicUpstreamChatCompletionsEndpoint)
+				result, err = h.openAIGatewayService.ForwardAnthropicAccountMessagesViaChatCompletions(requestCtx, c, account, attemptBody)
 			} else {
 				result, err = h.gatewayService.Forward(requestCtx, c, account, attemptParsedReq)
 			}

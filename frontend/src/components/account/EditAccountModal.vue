@@ -147,6 +147,10 @@
             {{ t('admin.accounts.cnProviders.apiProtocol.responsesFallbackDesc') }}
           </p>
         </div>
+        <AnthropicUpstreamProtocolSelector
+          v-if="account.platform === 'anthropic'"
+          v-model="editAnthropicUpstreamProtocol"
+        />
         <!-- OpenCode Zen vs GO -->
         <div v-if="isCNApiKeyAccount && account.platform === 'opencode_go'">
           <label class="input-label">{{ t('admin.accounts.cnProviders.accountMode.title') }}</label>
@@ -3458,6 +3462,12 @@ import GrokModelDiagnosticsPanel from '@/components/account/GrokModelDiagnostics
 import QuotaLimitCard from '@/components/account/QuotaLimitCard.vue'
 import GrokBaseUrlPresets from '@/components/account/GrokBaseUrlPresets.vue'
 import CnBaseUrlPresets from '@/components/account/CnBaseUrlPresets.vue'
+import AnthropicUpstreamProtocolSelector from '@/components/account/AnthropicUpstreamProtocolSelector.vue'
+import {
+  applyAnthropicUpstreamProtocol,
+  readAnthropicUpstreamProtocol,
+  type AnthropicUpstreamProtocol
+} from '@/utils/anthropicUpstreamProtocol'
 import {
   applyExplicitCacheUpstreamCredentials,
   isOfficialGeminiBaseUrl,
@@ -3685,6 +3695,8 @@ interface TempUnschedRuleForm {
 // State
 const submitting = ref(false)
 const editBaseUrl = ref('https://api.anthropic.com')
+// Claude API Key 账号的上游协议：上游只提供 Chat Completions 时由网关转换。
+const editAnthropicUpstreamProtocol = ref<AnthropicUpstreamProtocol>('messages')
 const editApiKey = ref('')
 
 // ── 国产供应商（Kimi / Zhipu / DeepSeek）account_mode / api_protocol 编辑 ──
@@ -5071,6 +5083,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
     editBaseUrl.value = isCNApiKeyAccount.value && editApiProtocol.value === 'adaptive'
       ? editAdaptiveBaseUrls.value.chat_completions
       : (credentials.base_url as string) || platformDefaultUrl
+    editAnthropicUpstreamProtocol.value = readAnthropicUpstreamProtocol(credentials)
 
     // Load model mappings and detect mode
     loadModelRestrictionFromMapping(credentials.model_mapping as Record<string, unknown> | undefined)
@@ -5830,6 +5843,9 @@ const handleSubmit = async () => {
       const newCredentials: Record<string, unknown> = {
         ...currentCredentials,
         base_url: newBaseUrl
+      }
+      if (props.account.platform === 'anthropic') {
+        applyAnthropicUpstreamProtocol(newCredentials, editAnthropicUpstreamProtocol.value)
       }
 
       // 国产供应商：模式与协议写入凭据（决定额度/余额探测与转发端点/格式）。

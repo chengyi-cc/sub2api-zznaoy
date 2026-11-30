@@ -1619,6 +1619,10 @@
           :platform="form.platform"
           :plan="currentOpenCodeOrCNMode()"
         />
+        <AnthropicUpstreamProtocolSelector
+          v-if="form.platform === 'anthropic'"
+          v-model="anthropicUpstreamProtocol"
+        />
         <div>
           <label class="input-label">{{ t('admin.accounts.apiKeyRequired') }}</label>
           <input
@@ -4201,6 +4205,8 @@ import AccountRpmSettings from '@/components/account/AccountRpmSettings.vue'
 import { applyAccountRPMSettings } from '@/components/account/accountRpm'
 import GrokBaseUrlPresets from '@/components/account/GrokBaseUrlPresets.vue'
 import CnBaseUrlPresets from '@/components/account/CnBaseUrlPresets.vue'
+import AnthropicUpstreamProtocolSelector from '@/components/account/AnthropicUpstreamProtocolSelector.vue'
+import { applyAnthropicUpstreamProtocol, type AnthropicUpstreamProtocol } from '@/utils/anthropicUpstreamProtocol'
 import { applyExplicitCacheUpstreamCredentials, isOfficialGeminiBaseUrl } from '@/utils/geminiExplicitCache'
 import OpenCodeGoProtocolRulesEditor from '@/components/account/OpenCodeGoProtocolRulesEditor.vue'
 import HeaderOverrideEditor from '@/components/account/HeaderOverrideEditor.vue'
@@ -4449,6 +4455,8 @@ const openCodeAccountMode = ref<OpenCodeAccountMode>('zen')
 // API 协议决定转发端点与格式：cc=现有转换链，anthropic=原生直通（Claude Code），
 // responses=deepseek / kimi 原生 Responses 端点（Codex）。与账号类型正交。
 const apiProtocol = ref<CnApiProtocol>('adaptive')
+// Claude API Key 账号的上游协议：上游只提供 Chat Completions 时由网关转换。
+const anthropicUpstreamProtocol = ref<AnthropicUpstreamProtocol>('messages')
 const openCodeGoProtocolRules = ref<OpenCodeGoProtocolRule[]>(
   cloneOpenCodeGoProtocolRules(defaultOpenCodeProtocolRules('zen'))
 )
@@ -5745,6 +5753,7 @@ const resetForm = () => {
   accountMode.value = 'payg'
   openCodeAccountMode.value = 'zen'
   apiProtocol.value = 'adaptive'
+  anthropicUpstreamProtocol.value = 'messages'
   openCodeGoProtocolRules.value = cloneOpenCodeGoProtocolRules(defaultOpenCodeProtocolRules('zen'))
   adaptiveBaseUrls.value = { chat_completions: '', anthropic: '', responses: '' }
   apiKeyBaseUrl.value = 'https://api.anthropic.com'
@@ -6279,6 +6288,9 @@ const handleSubmit = async () => {
   }
   if (form.platform === 'gemini' && isOfficialGeminiBaseUrl(apiKeyBaseUrl.value)) {
     credentials.tier_id = geminiTierAIStudio.value
+  }
+  if (form.platform === 'anthropic') {
+    applyAnthropicUpstreamProtocol(credentials, anthropicUpstreamProtocol.value)
   }
 
   // 国产供应商：账号模式 + 协议 + 对应端点写入凭据；后端按 account_mode 路由

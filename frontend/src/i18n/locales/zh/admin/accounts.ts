@@ -1075,6 +1075,13 @@ export default {
       searchModels: '搜索模型...',
       noMatchingModels: '没有匹配的模型',
       fillRelatedModels: '同步最新支持模型',
+      anthropicUpstreamProtocol: {
+        label: '上游协议',
+        messages: 'Messages（原生）',
+        chatCompletions: 'Chat Completions',
+        messagesHint: '上游提供原生 /v1/messages 接口（默认）。',
+        chatCompletionsHint: '上游只支持 /v1/chat/completions：网关自动把 Messages 请求转换为 Chat Completions，用户无需改动。cache_control、thinking 等 Claude 专有能力会丢失或降级，count_tokens 返回不支持。'
+      },
       syncUpstreamModels: '同步上游支持的模型',
       syncUpstreamModelsLoading: '同步上游中...',
       syncUpstreamModelsSuccess: '已从上游同步 {count} 个新模型（上游共 {total} 个）',

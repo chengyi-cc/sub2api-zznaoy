@@ -321,6 +321,10 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 			}
 			setActualUpstreamEndpoint(c, EndpointAntigravityGenerateContent)
 			result, err = h.antigravityGatewayService.ForwardAsChatCompletions(c.Request.Context(), c, account, forwardBody, parsedReq)
+		} else if account.UsesAnthropicChatCompletionsUpstream() && h.openAIGatewayService != nil {
+			// 上游只支持 Chat Completions 的 Claude API Key 账号：同协议直通。
+			setActualUpstreamEndpoint(c, service.AnthropicUpstreamChatCompletionsEndpoint)
+			result, err = h.openAIGatewayService.ForwardAnthropicAccountChatCompletions(c.Request.Context(), c, account, forwardBody)
 		} else {
 			result, err = h.gatewayService.ForwardAsChatCompletions(c.Request.Context(), c, account, forwardBody, parsedReq)
 		}

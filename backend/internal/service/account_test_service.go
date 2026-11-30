@@ -415,6 +415,12 @@ func (s *AccountTestService) TestAccountConnection(c *gin.Context, accountID int
 		}
 	}
 
+	// 上游只支持 Chat Completions 的 Claude API Key 账号：按 /v1/chat/completions 测试，
+	// 原生 /v1/messages 在此类上游必然 404。
+	if account.UsesAnthropicChatCompletionsUpstream() {
+		return s.testAnthropicChatCompletionsUpstreamConnection(c, account, modelID, prompt)
+	}
+
 	if account.IsOpenAI() {
 		prismModel := modelID
 		if strings.TrimSpace(prismModel) == "" && accountHasPrismBrowser(account) {
@@ -529,6 +535,17 @@ func (s *AccountTestService) testCNProviderChatCompletionsConnection(c *gin.Cont
 	}
 
 	return s.testOpenAIChatCompletionsConnection(c, account, testModelID, prompt, normalizedBaseURL, authToken)
+}
+
+// testAnthropicChatCompletionsUpstreamConnection 测试上游只支持 Chat Completions 的
+// Claude API Key 账号：默认测试模型沿用 Claude 默认模型，经账号模型映射后发往
+// {base_url}/v1/chat/completions。
+func (s *AccountTestService) testAnthropicChatCompletionsUpstreamConnection(c *gin.Context, account *Account, modelID string, prompt string) error {
+	testModelID := strings.TrimSpace(modelID)
+	if testModelID == "" {
+		testModelID = claude.DefaultTestModel
+	}
+	return s.testCNProviderChatCompletionsConnection(c, account, testModelID, prompt)
 }
 
 // testClaudeAccountConnection tests an Anthropic Claude account's connection
