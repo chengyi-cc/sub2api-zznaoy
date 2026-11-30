@@ -59,7 +59,9 @@ func syncOpenAIResponsesInstructionsEcho(c *gin.Context, upstreamBody []byte) {
 		upstreamRaw = value.Raw
 	}
 	restore := ""
-	if !openAIResponsesInstructionsRawEqual(client.raw, upstreamRaw) {
+	// [fork] 按官方 Codex 0.172.0 结构转发时不发顶层 instructions（提示词在 input 里），
+	// 上游回显的内容都不是客户端给的，一律按客户端原始取值还原。
+	if upstreamRaw == "" || !openAIResponsesInstructionsRawEqual(client.raw, upstreamRaw) {
 		restore = client.raw
 		if restore == "" {
 			restore = "null"

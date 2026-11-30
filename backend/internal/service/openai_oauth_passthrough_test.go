@@ -165,9 +165,15 @@ func TestOpenAIGatewayService_OAuthResponsesPromotesSystemMessageWithoutDuplicat
 	require.Error(t, err)
 	require.Nil(t, result)
 	require.NotEmpty(t, upstream.lastBody)
-	require.Equal(t, systemPrompt+"\n\n"+existingInstructions, gjson.GetBytes(upstream.lastBody, "instructions").String())
-	require.Equal(t, int64(1), gjson.GetBytes(upstream.lastBody, "input.#").Int())
-	require.Equal(t, "user", gjson.GetBytes(upstream.lastBody, "input.0.role").String())
+	// [fork] 官方 0.172.0 结构：调用方 instructions 替换默认基础提示词放在 input 开头，
+	// system 消息作为 developer 指令留在 input，不再拼进顶层 instructions。
+	require.False(t, gjson.GetBytes(upstream.lastBody, "instructions").Exists())
+	require.Equal(t, int64(3), gjson.GetBytes(upstream.lastBody, "input.#").Int())
+	require.Equal(t, "developer", gjson.GetBytes(upstream.lastBody, "input.0.role").String())
+	require.Equal(t, existingInstructions, gjson.GetBytes(upstream.lastBody, "input.0.content.0.text").String())
+	require.Equal(t, "developer", gjson.GetBytes(upstream.lastBody, "input.1.role").String())
+	require.Equal(t, systemPrompt, gjson.GetBytes(upstream.lastBody, "input.1.content").String())
+	require.Equal(t, "user", gjson.GetBytes(upstream.lastBody, "input.2.role").String())
 	require.Equal(t, 1, strings.Count(string(upstream.lastBody), systemPrompt))
 }
 

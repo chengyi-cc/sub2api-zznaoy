@@ -50,17 +50,22 @@ func TestOpenAIGatewayService_OAuthPreservesCodexNamespaceTools(t *testing.T) {
 	require.Len(t, upstream.bodies, 1)
 	forwarded := upstream.bodies[0]
 
-	namespaceTool := gjson.GetBytes(forwarded, `tools.#(type=="namespace")`)
+	// [fork] gpt-5.6-terra 在官方 0.172.0 是 Responses Lite 模型：工具在最前面的
+	// additional_tools 里，其后是基础提示词，再后才是客户端的 input。
+	require.False(t, gjson.GetBytes(forwarded, "tools").Exists())
+	require.Equal(t, "additional_tools", gjson.GetBytes(forwarded, "input.0.type").String())
+	namespaceTool := gjson.GetBytes(forwarded, `input.0.tools.#(name=="collaboration")`)
 	require.True(t, namespaceTool.Exists(), "namespace 声明必须原样转发")
-	require.Equal(t, "collaboration", namespaceTool.Get("name").String())
+	require.Equal(t, "namespace", namespaceTool.Get("type").String())
 	require.Equal(t, "spawn_agent", namespaceTool.Get("tools.0.name").String())
 	require.Equal(t, "wait_agent", namespaceTool.Get("tools.1.name").String())
 	// 摊平名一旦出现，模型就无法按工具描述里的 to=functions.collaboration.spawn_agent 寻址。
 	require.NotContains(t, string(forwarded), "collaboration__spawn_agent")
 
-	require.Equal(t, "collaboration", gjson.GetBytes(forwarded, "input.0.namespace").String())
-	require.Equal(t, "spawn_agent", gjson.GetBytes(forwarded, "input.0.name").String())
-	require.False(t, gjson.GetBytes(forwarded, "input.1.namespace").Exists())
+	require.Equal(t, "developer", gjson.GetBytes(forwarded, "input.1.role").String())
+	require.Equal(t, "collaboration", gjson.GetBytes(forwarded, "input.2.namespace").String())
+	require.Equal(t, "spawn_agent", gjson.GetBytes(forwarded, "input.2.name").String())
+	require.False(t, gjson.GetBytes(forwarded, "input.3.namespace").Exists())
 
 	// 未摊平即无需回程还原，不得登记映射。
 	require.Empty(t, openAIResponsesNamespaceNames(c))
@@ -178,9 +183,12 @@ func TestOpenAIGatewayService_OAuthFlattenFlagRestoresLegacyBehavior(t *testing.
 	require.True(t, gjson.GetBytes(forwarded, `tools.#(name=="collaboration__spawn_agent")`).Exists())
 	require.True(t, gjson.GetBytes(forwarded, `tools.#(name=="collaboration__wait_agent")`).Exists())
 	// 摊平后调用项已改写成平名，不得再带 namespace。
-	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(forwarded, "input.0.name").String())
-	require.False(t, gjson.GetBytes(forwarded, "input.0.namespace").Exists())
+	// [fork] 摊平账号不做官方 Lite 工具改写（不会包回 functions namespace），
+	// 但基础提示词仍按官方 0.172.0 结构放在 input[0]。
+	require.Equal(t, "developer", gjson.GetBytes(forwarded, "input.0.role").String())
+	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(forwarded, "input.1.name").String())
 	require.False(t, gjson.GetBytes(forwarded, "input.1.namespace").Exists())
+	require.False(t, gjson.GetBytes(forwarded, "input.2.namespace").Exists())
 
 	names := openAIResponsesNamespaceNames(c)
 	require.Equal(t,

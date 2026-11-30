@@ -198,7 +198,11 @@ func TestOpenAIGatewayService_OAuthDropsOrphanAfterDroppingPreviousResponse(t *t
 	require.NotNil(t, result)
 	require.Len(t, upstream.bodies, 1)
 	require.False(t, gjson.GetBytes(upstream.bodies[0], "previous_response_id").Exists())
-	require.Empty(t, gjson.GetBytes(upstream.bodies[0], "input").Array())
+	// [fork] 孤立的工具结果被清掉后只剩官方结构的基础提示词。
+	items := gjson.GetBytes(upstream.bodies[0], "input").Array()
+	require.Len(t, items, 1)
+	require.Equal(t, "developer", items[0].Get("role").String())
+	require.NotContains(t, string(upstream.bodies[0]), "keep this result")
 }
 
 func TestOpenAIGatewayService_PreservesOversizedToolOutputForUpstream(t *testing.T) {

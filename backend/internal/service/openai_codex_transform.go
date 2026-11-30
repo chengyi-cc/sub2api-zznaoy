@@ -104,6 +104,14 @@ type codexOAuthTransformOptions struct {
 	UseCodeModeInstructions             bool
 	// ResponsesLite selects where an injected hosted tool is declared.
 	ResponsesLite bool
+	// [fork] OfficialRequestShape 让第三方客户端的原生 Responses 请求按官方 Codex
+	// rust-v0.172.0 结构构造，见 openai_codex_official_shape.go。Codex CLI 与 compact 不受影响。
+	OfficialRequestShape bool
+	// [fork] ThreadIDSeed 对应官方 thread_id，用于生成 additional_tools 的确定性 id。
+	ThreadIDSeed string
+	// [fork] SkipOfficialLiteTools 关闭官方 Responses Lite 的工具改写（functions
+	// namespace）。账号开了摊平命名空间开关时上游不认 namespace，不能再包回去。
+	SkipOfficialLiteTools bool
 }
 
 const (
@@ -198,6 +206,7 @@ func applyCodexOAuthTransform(reqBody map[string]any, isCodexCLI bool, isCompact
 
 func applyCodexOAuthTransformWithOptions(reqBody map[string]any, opts codexOAuthTransformOptions) codexTransformResult {
 	result := codexTransformResult{}
+	officialShape := opts.OfficialRequestShape && !opts.IsCodexCLI && !opts.IsCompact
 	if normalizeOpenAIOAuthResponsesCompatibilityFields(reqBody) {
 		result.Modified = true
 	}
@@ -318,12 +327,19 @@ func applyCodexOAuthTransformWithOptions(reqBody map[string]any, opts codexOAuth
 	// callers must also keep the guidance in input as developer (notably
 	// Responses JSON object mode), while Chat Completions compatibility can
 	// omit text-only messages after promoting them losslessly.
-	if extractSystemMessagesFromInput(reqBody, opts.OmitPromotedSystemMessagesFromInput) {
+	if officialShape {
+		// [fork] 官方没有顶层 instructions；system 消息即额外的 developer 指令，留在 input。
+		if convertCodexSystemMessagesToDeveloper(reqBody) {
+			result.Modified = true
+		}
+	} else if extractSystemMessagesFromInput(reqBody, opts.OmitPromotedSystemMessagesFromInput) {
 		result.Modified = true
 	}
 
 	// instructions 处理逻辑：根据是否是 Codex CLI 分别调用不同方法
-	if !opts.SkipDefaultInstructions && applyInstructions(reqBody, opts.IsCodexCLI, opts.UseCodeModeInstructions) {
+	// [fork] 官方结构下先按旧逻辑在顶层补默认提示词（让 Spark 追加说明照常生效），
+	// 过滤 input 之后再整体移到 input 开头。
+	if !opts.SkipDefaultInstructions && applyInstructions(reqBody, opts.IsCodexCLI, opts.UseCodeModeInstructions && !officialShape) {
 		result.Modified = true
 	}
 	if isCodexSparkModel(normalizedModel) && applyCodexSparkImageUnsupportedInstructions(reqBody) {
@@ -369,9 +385,23 @@ func applyCodexOAuthTransformWithOptions(reqBody map[string]any, opts codexOAuth
 		result.Modified = true
 	}
 
+	// [fork] 官方结构：基础提示词进 input 开头，Lite 模型再把工具放到它前面的 additional_tools。
+	responsesLite := opts.ResponsesLite
+	if officialShape {
+		if moveCodexInstructionsToInputPrefix(reqBody) {
+			result.Modified = true
+		}
+		if !opts.ResponsesLite && !opts.SkipOfficialLiteTools && openai.CodexUsesResponsesLite(normalizedModel) {
+			responsesLite = true
+			if applyCodexOfficialResponsesLiteShape(reqBody, opts.ThreadIDSeed) {
+				result.Modified = true
+			}
+		}
+	}
+
 	// Runs after input filtering so it sees the final replayed history. The
 	// compact endpoint has its own wire shape and is left untouched.
-	if !opts.IsCompact && ensureOpenAIOAuthWebSearchToolForHistory(reqBody, opts.ResponsesLite) {
+	if !opts.IsCompact && ensureOpenAIOAuthWebSearchToolForHistory(reqBody, responsesLite) {
 		result.Modified = true
 	}
 

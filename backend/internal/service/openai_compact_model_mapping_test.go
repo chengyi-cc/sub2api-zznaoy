@@ -122,11 +122,13 @@ func TestOpenAIGatewayService_Forward_NormalizesCompactionTriggerAfterHistoryCle
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	items := gjson.GetBytes(upstream.lastBody, "input").Array()
-	require.Len(t, items, 4)
-	require.Equal(t, "function_call", items[0].Get("type").String())
-	require.Equal(t, "function_call_output", items[1].Get("type").String())
-	require.Equal(t, "message", items[2].Get("type").String())
-	require.Equal(t, "compaction_trigger", items[3].Get("type").String())
+	// [fork] 官方 0.172.0 结构：基础提示词在最前面。
+	require.Len(t, items, 5)
+	require.Equal(t, "developer", items[0].Get("role").String())
+	require.Equal(t, "function_call", items[1].Get("type").String())
+	require.Equal(t, "function_call_output", items[2].Get("type").String())
+	require.Equal(t, "message", items[3].Get("type").String())
+	require.Equal(t, "compaction_trigger", items[4].Get("type").String())
 }
 
 func TestOpenAIGatewayService_Forward_NonCompactRequestIgnoresCompactOnlyModelMapping(t *testing.T) {

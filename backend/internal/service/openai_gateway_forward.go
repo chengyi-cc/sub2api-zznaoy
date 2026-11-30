@@ -436,10 +436,12 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	}
 	instructions := gjson.GetBytes(body, "instructions")
 	instructionsEmpty := !instructions.Exists() || instructions.Type != gjson.String || strings.TrimSpace(instructions.String()) == ""
-	// Let the transform insert code-mode defaults into input after promoting
-	// caller system messages. Prefilling instructions here would suppress it.
-	codeModeDefault := !isCodexCLI && !isCompactRequest && openai.CodexUsesInputDeveloperInstructions(upstreamModel)
-	if instructionsEmpty && account.UsesOpenAICodexProtocol() && !compatMessagesBridge && !nativeCNResponses && !codeModeDefault {
+	// [fork] 第三方客户端的原生 Responses 请求按官方 Codex 0.172.0 结构构造：基础提示词
+	// 由 transform 放进 input 开头（见 openai_codex_official_shape.go），这里不预填顶层。
+	// 已按 0.172.0 结构在 input 里带了基础提示词的官方客户端也不再补，避免提示词重复。
+	codeModeDefault := !isCodexCLI && !isCompactRequest
+	officialBaseInInput := isCodexCLI && !isCompactRequest && codexRequestHasOfficialBaseInstructions(body)
+	if instructionsEmpty && account.UsesOpenAICodexProtocol() && !compatMessagesBridge && !nativeCNResponses && !codeModeDefault && !officialBaseInInput {
 		markPatchSet("instructions", defaultCodexSynthInstructions(upstreamModel))
 	}
 	if billingModel != requestedModel {
@@ -576,9 +578,13 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			codexResult = applyCodexOAuthTransformWithOptions(decoded, codexOAuthTransformOptions{
 				IsCodexCLI:                          isCodexCLI,
 				IsCompact:                           isCompactRequest,
+				SkipDefaultInstructions:             officialBaseInInput,
 				OmitPromotedSystemMessagesFromInput: omitPromotedSystemMessages,
 				UseCodeModeInstructions:             true,
 				ResponsesLite:                       responsesLite,
+				OfficialRequestShape:                !nativeCNResponses,
+				ThreadIDSeed:                        codexOfficialThreadIDSeed(c, decoded),
+				SkipOfficialLiteTools:               account.IsOpenAIResponsesFlattenNamespacesEnabled(),
 			})
 		}
 		if codexResult.Error != nil {

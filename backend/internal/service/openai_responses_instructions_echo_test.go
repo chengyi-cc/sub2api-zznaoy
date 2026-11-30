@@ -91,7 +91,8 @@ func TestOpenAIResponsesInstructionsEchoRestoreHelpers(t *testing.T) {
 		{name: "escaped spelling of same text keeps upstream echo", clientBody: `{"instructions":"a\/b"}`, upstream: `{"instructions":"a/b"}`, wantRestore: ""},
 		{name: "reformatted object keeps upstream echo", clientBody: "{\"instructions\": {\n  \"k\": [1, 2]\n}}", upstream: `{"instructions":{"k":[1,2]}}`, wantRestore: ""},
 		{name: "multi-line object then injected restores single line", clientBody: "{\"instructions\": [\n  {\"role\": \"developer\", \"content\": \"x\"}\n]}", upstream: `{"instructions":"injected"}`, wantRestore: `[{"role":"developer","content":"x"}]`},
-		{name: "missing on both sides keeps upstream echo", clientBody: `{"model":"m"}`, upstream: `{"model":"m"}`, wantRestore: ""},
+		// [fork] 官方 0.172.0 结构不发顶层 instructions，上游回显的不是客户端给的，按客户端未传还原为 null。
+		{name: "missing on both sides restores null", clientBody: `{"model":"m"}`, upstream: `{"model":"m"}`, wantRestore: "null"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
@@ -199,7 +200,9 @@ func TestOpenAIGatewayService_OAuthResponses_InjectedInstructionsEchoRestored(t 
 			`{"model":"gpt-5.3-codex","stream":true,"input":[{"type":"message","role":"user","content":"Hi"}]}`)
 		require.NoError(t, err)
 		require.NotNil(t, result)
-		require.NotEmpty(t, gjson.GetBytes(upstream.lastBody, "instructions").String())
+		// [fork] 官方 0.172.0 结构：默认提示词在 input 开头，不发顶层 instructions。
+		require.False(t, gjson.GetBytes(upstream.lastBody, "instructions").Exists())
+		require.NotEmpty(t, gjson.GetBytes(upstream.lastBody, "input.0.content.0.text").String())
 		require.NotContains(t, rec.Body.String(), instructionsEchoMarker)
 		require.Equal(t, gjson.Null, sseResponseInstructions(t, rec.Body.String(), "response.created").Type)
 		require.Equal(t, gjson.Null, sseResponseInstructions(t, rec.Body.String(), "response.completed").Type)
@@ -223,7 +226,8 @@ func TestOpenAIGatewayService_OAuthResponses_InjectedInstructionsEchoRestored(t 
 			`{"model":"gpt-6.1-sol","stream":true,"instructions":"client rule","input":[{"type":"message","role":"user","content":"Hi"}]}`)
 		require.NoError(t, err)
 		require.NotNil(t, result)
-		require.Equal(t, "client rule", gjson.GetBytes(upstream.lastBody, "instructions").String())
+		require.False(t, gjson.GetBytes(upstream.lastBody, "instructions").Exists())
+		require.Equal(t, "client rule", gjson.GetBytes(upstream.lastBody, "input.0.content.0.text").String())
 		require.Equal(t, "client rule", sseResponseInstructions(t, rec.Body.String(), "response.completed").String())
 	})
 }

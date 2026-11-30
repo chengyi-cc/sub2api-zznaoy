@@ -63,7 +63,7 @@ func TestMergedForwardCodeModePreservesLiteSearchHistory(t *testing.T) {
 	sent := gjson.ParseBytes(upstream.lastBody)
 	require.False(t, sent.Get("instructions").Exists())
 	require.Equal(t, "developer", sent.Get("input.0.role").String())
-	require.Equal(t, strings.TrimSpace(openai.CodexBaseInstructionsForModel("gpt-6.1-sol")), sent.Get("input.0.content").String())
+	require.Equal(t, strings.TrimSpace(openai.CodexBaseInstructionsForModel("gpt-6.1-sol")), sent.Get("input.0.content.0.text").String())
 	require.Equal(t, "web_search_call", sent.Get("input.2.type").String())
 	require.False(t, gjsonToolsContainWebSearch(sent.Get("tools")))
 	require.Equal(t, "web_search", sent.Get(`input.#(type=="additional_tools").tools.0.type`).String())
