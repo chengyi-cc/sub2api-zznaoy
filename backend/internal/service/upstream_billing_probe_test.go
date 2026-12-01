@@ -1374,3 +1374,38 @@ func TestUpstreamBillingGroupInfoNeverReturnsTextPostgresRejects(t *testing.T) {
 	got := upstreamBillingGroupInfo([]byte(`{"group_name":"  标准组 🚀 ","group_description":"支持推理模型\r\n第二行"}`))
 	require.Equal(t, BillingGroupInfo{Name: "标准组 🚀", Description: "支持推理模型\r\n第二行"}, got)
 }
+
+// peak_schedule=deepseek_official（schema v1 可选扩展）：不带 peak_start/peak_end，
+// 按 DeepSeek 官方峰谷时段判定 applied/effective。2026-08-24 为周一，02:00 UTC = 北京 10:00（高峰）。
+func TestUpstreamBillingProbeParsesDeepSeekOfficialSchedule(t *testing.T) {
+	body := `{
+		"object":"sub2api.key_billing","schema_version":1,"billing_scope":"token",
+		"group_rate_multiplier":0.06,"resolved_rate_multiplier":0.06,
+		"peak_rate_enabled":true,"peak_schedule":"deepseek_official",
+		"peak_rate_multiplier":2,"applied_peak_multiplier":2,
+		"effective_rate_multiplier":0.12,"timezone":"Asia/Shanghai","observed_at":"2026-08-24T02:00:00Z"
+	}`
+	data, err := parseUpstreamBillingProbeResponse([]byte(body))
+	require.NoError(t, err)
+	require.Equal(t, PeakScheduleDeepSeekOfficial, data["peak_schedule"])
+	require.NotContains(t, data, "peak_start")
+
+	rate, ok := upstreamBillingRateAt(data, time.Date(2026, 8, 24, 2, 0, 0, 0, time.UTC))
+	require.True(t, ok)
+	require.InDelta(t, 0.12, rate, 1e-12)
+	rate, ok = upstreamBillingRateAt(data, time.Date(2026, 8, 24, 5, 0, 0, 0, time.UTC)) // 北京 13:00 低谷
+	require.True(t, ok)
+	require.InDelta(t, 0.06, rate, 1e-12)
+	rate, ok = upstreamBillingRateAt(data, time.Date(2026, 8, 22, 2, 0, 0, 0, time.UTC)) // 周六低谷
+	require.True(t, ok)
+	require.InDelta(t, 0.06, rate, 1e-12)
+
+	// 时段外却声称已乘高峰：不一致，拒绝。
+	inconsistent := strings.Replace(body, "2026-08-24T02:00:00Z", "2026-08-24T05:00:00Z", 1)
+	_, err = parseUpstreamBillingProbeResponse([]byte(inconsistent))
+	require.ErrorContains(t, err, "inconsistent")
+
+	unknown := strings.Replace(body, `"deepseek_official"`, `"lunar"`, 1)
+	_, err = parseUpstreamBillingProbeResponse([]byte(unknown))
+	require.ErrorContains(t, err, "unsupported peak schedule")
+}

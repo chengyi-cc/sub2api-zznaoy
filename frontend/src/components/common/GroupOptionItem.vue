@@ -64,7 +64,7 @@ import { useI18n } from 'vue-i18n'
 import GroupBadge from './GroupBadge.vue'
 import type { SubscriptionType, GroupPlatform } from '@/types'
 import { useAppStore } from '@/stores/app'
-import { formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
+import { formatPeakRateWindow, hasPeakRate as fieldsHavePeakRate, serverTimezoneLabel } from '@/utils/peak-rate'
 
 const { t } = useI18n()
 
@@ -75,6 +75,8 @@ interface Props {
   rateMultiplier?: number
   userRateMultiplier?: number | null
   peakRateEnabled?: boolean
+  /** custom | deepseek_official */
+  peakSchedule?: string
   peakStart?: string
   peakEnd?: string
   peakRateMultiplier?: number
@@ -103,19 +105,33 @@ const hasCustomRate = computed(() => {
 
 const appStore = useAppStore()
 
+// 高峰实际倍率（绝对值）。用户有专属倍率时按分组"高峰 ÷ 平时"比例推算展示，与后端计费口径一致。
+const displayPeakRateMultiplier = computed(() => {
+  const peak = props.peakRateMultiplier
+  const base = props.rateMultiplier
+  const userRate = props.userRateMultiplier
+  if (peak == null) return peak
+  if (userRate == null || base == null || !(base > 0)) return peak
+  return parseFloat(((userRate * peak) / base).toFixed(6))
+})
+
+const peakFields = computed(() => ({
+  peak_rate_enabled: props.peakRateEnabled,
+  peak_schedule: props.peakSchedule,
+  peak_start: props.peakStart,
+  peak_end: props.peakEnd,
+  peak_rate_multiplier: displayPeakRateMultiplier.value
+}))
+
 const hasPeakRate = computed(() => {
-  return Boolean(props.peakRateEnabled && props.peakStart && props.peakEnd)
+  return Boolean(fieldsHavePeakRate(peakFields.value))
 })
 
 const peakRateText = computed(() => {
   return formatPeakRateWindow(
-    {
-      peak_rate_enabled: props.peakRateEnabled,
-      peak_start: props.peakStart,
-      peak_end: props.peakEnd,
-      peak_rate_multiplier: props.peakRateMultiplier
-    },
-    serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset)
+    peakFields.value,
+    serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset),
+    t
   )
 })
 

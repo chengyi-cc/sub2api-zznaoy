@@ -40,7 +40,7 @@ describe('group rate multiplier edits', () => {
     const wrapper = await openEditor()
     await wrapper.get('tbody input[type="number"]').setValue(value)
     await wrapper.findAll('button').find(button => button.text() === 'common.save')!.trigger('click')
-    expect(mocks.batchSetGroupRateMultipliers).toHaveBeenCalledWith(1, [{ user_id: 7, rate_multiplier: expected }])
+    expect(mocks.batchSetGroupRateMultipliers).toHaveBeenCalledWith(1, [{ user_id: 7, rate_multiplier: expected, peak_rate_multiplier: null }])
   })
 
   it('still removes an override when its input is cleared', async () => {

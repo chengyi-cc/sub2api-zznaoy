@@ -59,7 +59,11 @@ func TestUserGroupRateResolverResolve_InvalidCacheEntryLoadsRepoAndCaches(t *tes
 
 	cached, ok := cache.Get("101:202")
 	require.True(t, ok)
-	require.Equal(t, rate, cached)
+	override, isOverride := cached.(UserGroupRateOverride)
+	require.True(t, isOverride, "缓存的是用户原始覆盖而非合并后的倍率")
+	require.NotNil(t, override.Rate)
+	require.Equal(t, rate, *override.Rate)
+	require.Nil(t, override.PeakRate)
 
 	hit, miss, load, _, fallback := GatewayUserGroupRateCacheStats()
 	require.Equal(t, int64(0), hit)
@@ -80,4 +84,36 @@ func TestGatewayServiceGetUserGroupRateMultiplier_FallbacksAndUsesExistingResolv
 	got := svc.getUserGroupRateMultiplier(context.Background(), 101, 202, 1.2)
 	require.Equal(t, rate, got)
 	require.Equal(t, 1, repo.calls)
+}
+
+type userGroupRateOverrideRepoStub struct {
+	userGroupRateResolverRepoStub
+	override UserGroupRateOverride
+}
+
+func (s *userGroupRateOverrideRepoStub) GetOverrideByUserAndGroup(ctx context.Context, userID, groupID int64) (UserGroupRateOverride, error) {
+	s.calls++
+	return s.override, s.err
+}
+
+// 仓储实现 UserGroupRateOverrideReader 时一次读出平时与专属高峰倍率；缓存不含分组默认值，
+// 因此分组倍率修改后同一缓存项下 Resolve 立即返回新的分组默认值。
+func TestUserGroupRateResolverResolveOverride_UsesOverrideReader(t *testing.T) {
+	rate, peak := 0.05, 0.09
+	repo := &userGroupRateOverrideRepoStub{override: UserGroupRateOverride{Rate: &rate, PeakRate: &peak}}
+	resolver := newUserGroupRateResolver(repo, nil, time.Minute, nil, "service.test")
+
+	got := resolver.ResolveOverride(context.Background(), 1, 2)
+	require.NotNil(t, got.Rate)
+	require.NotNil(t, got.PeakRate)
+	require.Equal(t, 0.05, *got.Rate)
+	require.Equal(t, 0.09, *got.PeakRate)
+	require.Equal(t, 0.05, resolver.Resolve(context.Background(), 1, 2, 0.06))
+	require.Equal(t, 1, repo.calls, "第二次读取命中缓存")
+
+	empty := &userGroupRateOverrideRepoStub{}
+	resolver = newUserGroupRateResolver(empty, nil, time.Minute, nil, "service.test")
+	require.Equal(t, 0.06, resolver.Resolve(context.Background(), 1, 2, 0.06))
+	require.Equal(t, 0.07, resolver.Resolve(context.Background(), 1, 2, 0.07), "分组默认值不进缓存")
+	require.Equal(t, 1, empty.calls)
 }

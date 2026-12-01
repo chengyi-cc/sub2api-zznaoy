@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -486,13 +487,14 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		videoRateMultiplier = *input.VideoRateMultiplier
 	}
 
-	peakRateMultiplier := 1.0
+	// 高峰倍率是高峰时段的实际倍率（绝对值）；未填时取平时倍率，即高峰不加价。
+	peakRateMultiplier := input.RateMultiplier
 	if input.PeakRateMultiplier != nil {
 		peakRateMultiplier = *input.PeakRateMultiplier
 	}
-	// 先归一化（非订阅分组清空高峰配置、清洗停用状态下的脏字段）再校验，与 UpdateGroup 同一收口。
-	peakRateEnabled, peakStart, peakEnd, peakRateMultiplier := NormalizePeakRateConfig(subscriptionType, input.PeakRateEnabled, input.PeakStart, input.PeakEnd, peakRateMultiplier)
-	if err := ValidatePeakRateConfig(subscriptionType, peakRateEnabled, peakStart, peakEnd, peakRateMultiplier); err != nil {
+	// 先归一化（清洗停用状态下的脏字段）再校验，与 UpdateGroup 同一收口。余额与订阅分组均可启用。
+	peakRateEnabled, peakSchedule, peakStart, peakEnd, peakRateMultiplier := NormalizePeakRateConfig(input.PeakRateEnabled, input.PeakSchedule, input.PeakStart, input.PeakEnd, peakRateMultiplier, input.RateMultiplier)
+	if err := ValidatePeakRateConfig(peakRateEnabled, peakSchedule, peakStart, peakEnd, peakRateMultiplier); err != nil {
 		return nil, infraerrors.BadRequest("INVALID_PEAK_RATE_CONFIG", err.Error())
 	}
 
@@ -600,6 +602,7 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		VideoRateIndependent:            input.VideoRateIndependent,
 		VideoRateMultiplier:             videoRateMultiplier,
 		PeakRateEnabled:                 peakRateEnabled,
+		PeakSchedule:                    peakSchedule,
 		PeakStart:                       peakStart,
 		PeakEnd:                         peakEnd,
 		PeakRateMultiplier:              peakRateMultiplier,
@@ -895,6 +898,9 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if input.PeakRateEnabled != nil {
 		group.PeakRateEnabled = *input.PeakRateEnabled
 	}
+	if input.PeakSchedule != nil {
+		group.PeakSchedule = *input.PeakSchedule
+	}
 	if input.PeakStart != nil {
 		group.PeakStart = *input.PeakStart
 	}
@@ -904,11 +910,11 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if input.PeakRateMultiplier != nil {
 		group.PeakRateMultiplier = *input.PeakRateMultiplier
 	}
-	// 先归一化（非订阅分组——含本次更新转为非订阅——静默清空高峰配置，清洗停用状态下的脏字段），
-	// 再收敛校验：Update 可能只传部分 peak 字段，需对合并后的最终配置统一校验，
-	// 防止单独修改 start/end 导致最终 start>=end 等非法配置入库。与 CreateGroup 同一收口。
-	group.PeakRateEnabled, group.PeakStart, group.PeakEnd, group.PeakRateMultiplier = NormalizePeakRateConfig(group.SubscriptionType, group.PeakRateEnabled, group.PeakStart, group.PeakEnd, group.PeakRateMultiplier)
-	if err := ValidatePeakRateConfig(group.SubscriptionType, group.PeakRateEnabled, group.PeakStart, group.PeakEnd, group.PeakRateMultiplier); err != nil {
+	// 先归一化（清洗停用状态下的脏字段）再收敛校验：Update 可能只传部分 peak 字段，
+	// 需对合并后的最终配置统一校验，防止单独修改 start/end 导致最终 start>=end 等非法配置入库。
+	// 与 CreateGroup 同一收口。余额与订阅分组均可启用。
+	group.PeakRateEnabled, group.PeakSchedule, group.PeakStart, group.PeakEnd, group.PeakRateMultiplier = NormalizePeakRateConfig(group.PeakRateEnabled, group.PeakSchedule, group.PeakStart, group.PeakEnd, group.PeakRateMultiplier, group.RateMultiplier)
+	if err := ValidatePeakRateConfig(group.PeakRateEnabled, group.PeakSchedule, group.PeakStart, group.PeakEnd, group.PeakRateMultiplier); err != nil {
 		return nil, infraerrors.BadRequest("INVALID_PEAK_RATE_CONFIG", err.Error())
 	}
 	if input.ProfitControlEnabled != nil {
@@ -1306,6 +1312,11 @@ func (s *adminServiceImpl) BatchSetGroupRateMultipliers(ctx context.Context, gro
 	for _, e := range entries {
 		if e.RateMultiplier <= 0 {
 			return fmt.Errorf("rate_multiplier must be > 0 (user_id=%d)", e.UserID)
+		}
+		if e.PeakRateMultiplier != nil {
+			if p := *e.PeakRateMultiplier; p < 0 || math.IsNaN(p) || math.IsInf(p, 0) {
+				return fmt.Errorf("peak_rate_multiplier must be >= 0 (user_id=%d)", e.UserID)
+			}
 		}
 	}
 	return s.userGroupRateRepo.SyncGroupRateMultipliers(ctx, groupID, entries)

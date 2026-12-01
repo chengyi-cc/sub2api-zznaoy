@@ -13,6 +13,12 @@
         <span class="text-gray-600 dark:text-gray-400">
           {{ t('admin.groups.columns.rateMultiplier') }}: {{ group.rate_multiplier }}x
         </span>
+        <template v-if="groupPeakWindow">
+          <span class="text-gray-400">|</span>
+          <span class="text-amber-700 dark:text-amber-300" data-testid="group-peak-rate">
+            {{ t('admin.groups.peakRate.peakMultiplier') }}: {{ groupPeakWindow }}
+          </span>
+        </template>
       </div>
 
       <!-- 操作区 -->
@@ -58,6 +64,19 @@
               autocomplete="off"
               class="hide-spinner input w-full"
               placeholder="1.0"
+            />
+          </div>
+          <div v-if="showPeakColumn" class="w-28">
+            <input
+              v-model.number="newPeakRate"
+              type="number"
+              step="0.001"
+              min="0"
+              autocomplete="off"
+              data-testid="new-peak-rate"
+              class="hide-spinner input w-full"
+              :placeholder="t('admin.groups.peakRatePlaceholder')"
+              :title="t('admin.groups.peakRateColumnHint')"
             />
           </div>
           <button
@@ -136,6 +155,13 @@
                     <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.groups.columns.userNotes') }}</th>
                     <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.groups.columns.userStatus') }}</th>
                     <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.groups.columns.rateMultiplier') }}</th>
+                    <th
+                      v-if="showPeakColumn"
+                      class="px-3 py-2 text-left text-xs font-medium text-amber-700 dark:text-amber-300"
+                      :title="t('admin.groups.peakRateColumnHint')"
+                    >
+                      {{ t('admin.groups.peakRateColumn') }}
+                    </th>
                     <th v-if="showFinalRate" class="px-3 py-2 text-left text-xs font-medium text-primary-600 dark:text-primary-400">{{ t('admin.groups.finalRate') }}</th>
                     <th class="w-10 px-2 py-2"></th>
                   </tr>
@@ -172,6 +198,19 @@
                         :placeholder="String(props.group?.rate_multiplier ?? 1)"
                         class="hide-spinner w-20 rounded border border-gray-200 bg-white px-2 py-1 text-center text-sm font-medium transition-colors focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500/20 dark:border-dark-500 dark:bg-dark-700 dark:focus:border-primary-500"
                         @change="updateLocalRate(entry.user_id, ($event.target as HTMLInputElement).value)"
+                      />
+                    </td>
+                    <td v-if="showPeakColumn" class="whitespace-nowrap px-3 py-2">
+                      <input
+                        type="number"
+                        step="0.001"
+                        min="0"
+                        autocomplete="off"
+                        data-testid="entry-peak-rate"
+                        :value="entry.peak_rate_multiplier ?? ''"
+                        :placeholder="autoPeakPlaceholder(entry.rate_multiplier)"
+                        class="hide-spinner w-28 rounded border border-gray-200 bg-white px-2 py-1 text-center text-sm font-medium transition-colors focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500/20 dark:border-dark-500 dark:bg-dark-700 dark:focus:border-primary-500"
+                        @change="updateLocalPeakRate(entry.user_id, ($event.target as HTMLInputElement).value)"
                       />
                     </td>
                     <td v-if="showFinalRate" class="whitespace-nowrap px-3 py-2 font-medium text-primary-600 dark:text-primary-400">
@@ -250,6 +289,7 @@ import Pagination from '@/components/common/Pagination.vue'
 import Icon from '@/components/icons/Icon.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformLabel } from '@/utils/platformColors'
+import { formatPeakRateWindow, hasPeakRate, serverTimezoneLabel } from '@/utils/peak-rate'
 
 interface LocalEntry extends GroupRateMultiplierEntry {}
 
@@ -275,6 +315,7 @@ const searchResults = ref<AdminUser[]>([])
 const showDropdown = ref(false)
 const selectedUser = ref<AdminUser | null>(null)
 const newRate = ref<number | null>(null)
+const newPeakRate = ref<number | null>(null)
 const currentPage = ref(1)
 const pageSize = ref(10)
 const batchFactor = ref<number | null>(null)
@@ -291,6 +332,29 @@ const platformColorClass = computed(() => {
   }
 })
 
+// 分组启用了高峰倍率（或已有用户配了专属高峰倍率）时显示专属高峰倍率列
+const groupPeakWindow = computed(() =>
+  formatPeakRateWindow(props.group, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset), t)
+)
+const showPeakColumn = computed(
+  () => hasPeakRate(props.group) || localEntries.value.some(e => e.peak_rate_multiplier != null)
+)
+
+// 未设专属高峰倍率时，高峰按分组"高峰倍率 ÷ 费率倍数"比例由专属倍率推算（与后端 Group.peakRateFor 一致）
+const autoPeakRate = (rate: number | null | undefined): number | null => {
+  const group = props.group
+  if (!group) return null
+  const groupPeak = group.peak_rate_multiplier ?? group.rate_multiplier
+  if (rate == null) return groupPeak
+  if (!(group.rate_multiplier > 0)) return groupPeak
+  return parseFloat(((rate * groupPeak) / group.rate_multiplier).toFixed(6))
+}
+
+const autoPeakPlaceholder = (rate: number | null | undefined): string => {
+  const value = autoPeakRate(rate)
+  return value == null ? t('admin.groups.peakRatePlaceholder') : t('admin.groups.peakRateAuto', { value })
+}
+
 // 是否显示"最终倍率"预览列
 const showFinalRate = computed(() => {
   return batchFactor.value != null && batchFactor.value > 0 && batchFactor.value !== 1
@@ -306,8 +370,15 @@ const computeFinalRate = (rate: number | null | undefined) => {
 // 检测是否有未保存的修改
 const isDirty = computed(() => {
   if (localEntries.value.length !== serverEntries.value.length) return true
-  const serverMap = new Map(serverEntries.value.map(e => [e.user_id, e.rate_multiplier ?? null]))
-  return localEntries.value.some(e => serverMap.get(e.user_id) !== (e.rate_multiplier ?? null))
+  const serverMap = new Map(serverEntries.value.map(e => [e.user_id, e]))
+  return localEntries.value.some(e => {
+    const server = serverMap.get(e.user_id)
+    if (!server) return true
+    return (
+      (server.rate_multiplier ?? null) !== (e.rate_multiplier ?? null) ||
+      (server.peak_rate_multiplier ?? null) !== (e.peak_rate_multiplier ?? null)
+    )
+  })
 })
 
 const paginatedLocalEntries = computed(() => {
@@ -357,6 +428,7 @@ watch([() => props.show, () => props.group?.id], ([show]) => {
     searchResults.value = []
     selectedUser.value = null
     newRate.value = null
+    newPeakRate.value = null
     loadEntries()
   }
 })
@@ -404,6 +476,10 @@ const handleAddLocal = () => {
     user_notes: user.notes || '',
     user_status: user.status || 'active',
     rate_multiplier: newRate.value,
+    peak_rate_multiplier:
+      newPeakRate.value != null && Number.isFinite(newPeakRate.value) && newPeakRate.value >= 0
+        ? newPeakRate.value
+        : null,
     rpm_override: null
   }
   if (idx >= 0) {
@@ -414,6 +490,7 @@ const handleAddLocal = () => {
   searchQuery.value = ''
   selectedUser.value = null
   newRate.value = null
+  newPeakRate.value = null
   adjustPage()
 }
 
@@ -430,6 +507,19 @@ const updateLocalRate = (userId: number, value: string) => {
   entry.rate_multiplier = num
 }
 
+// 本地修改专属高峰倍率；留空表示按分组比例推算
+const updateLocalPeakRate = (userId: number, value: string) => {
+  const entry = localEntries.value.find(e => e.user_id === userId)
+  if (!entry) return
+  if (value.trim() === '') {
+    entry.peak_rate_multiplier = null
+    return
+  }
+  const num = parseFloat(value)
+  if (!Number.isFinite(num) || num < 0) return
+  entry.peak_rate_multiplier = num
+}
+
 // 本地删除
 const removeLocal = (userId: number) => {
   localEntries.value = localEntries.value.filter(e => e.user_id !== userId)
@@ -442,6 +532,9 @@ const applyBatchFactor = () => {
   for (const entry of localEntries.value) {
     if (entry.rate_multiplier != null) {
       entry.rate_multiplier = parseFloat((entry.rate_multiplier * batchFactor.value).toFixed(6))
+    }
+    if (entry.peak_rate_multiplier != null) {
+      entry.peak_rate_multiplier = parseFloat((entry.peak_rate_multiplier * batchFactor.value).toFixed(6))
     }
   }
   batchFactor.value = null
@@ -459,7 +552,7 @@ const handleCancel = () => {
   adjustPage()
 }
 
-// 保存：一次性提交所有数据（只提交 rate_multiplier；rpm_override 由独立弹窗管理）
+// 保存：一次性提交所有数据（提交 rate_multiplier 与 peak_rate_multiplier；rpm_override 由独立弹窗管理）
 const handleSave = async () => {
   if (!props.group) return
   saving.value = true
@@ -468,7 +561,8 @@ const handleSave = async () => {
       .filter(e => e.rate_multiplier != null)
       .map(e => ({
         user_id: e.user_id,
-        rate_multiplier: e.rate_multiplier as number
+        rate_multiplier: e.rate_multiplier as number,
+        peak_rate_multiplier: e.peak_rate_multiplier ?? null
       }))
     await adminAPI.groups.batchSetGroupRateMultipliers(props.group.id, entries)
     appStore.showSuccess(t('admin.groups.rateSaved'))

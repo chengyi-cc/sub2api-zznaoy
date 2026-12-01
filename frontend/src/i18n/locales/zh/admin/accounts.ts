@@ -270,6 +270,7 @@ export default {
         userRate: '用户专属倍率：{value}x',
         peakRate: '高峰：{start}-{end}，{value}x（{timezone}）',
         noPeakRate: '高峰倍率：未启用',
+        peakRateDeepSeekOfficial: '高峰：DeepSeek 官方时段，{value}x',
         effectiveRate: '当前倍率：{value}x',
         updatedAt: '更新时间：{value}',
         nextProbeAt: '下一次探测：{value}',

@@ -65,8 +65,8 @@ type ProfitPreviewGroupReport struct {
 	Platform       string `json:"platform"`
 	EffectiveGate  bool   `json:"effective_gate"`
 	AssumedEnabled bool   `json:"assumed_enabled,omitempty"`
-	// DefaultD / MinEffectiveD：分组默认 D 与最低有效 D（含 evalAt 高峰因子；
-	// MinEffectiveD = min(分组默认, 全部非空用户覆盖) × 高峰因子）。
+	// DefaultD / MinEffectiveD：分组默认 D 与最低有效 D（均按 evalAt 是否处于高峰取平时/高峰倍率；
+	// MinEffectiveD 取分组默认与全部非空用户覆盖中最低的生效倍率）。
 	DefaultD      float64 `json:"default_d"`
 	MinEffectiveD float64 `json:"min_effective_d"`
 	// ThresholdDefault / ThresholdMinD：两档 D 对应的准入阈值。
@@ -102,18 +102,18 @@ func PreviewProfitAdmission(inputs []ProfitPreviewGroupInput, evalAt time.Time) 
 			report.RemainingByModelMinD[model] = 0
 		}
 
-		peak := group.PeakMultiplierAt(evalAt)
-		defaultD := group.RateMultiplier * peak
-		minRate := group.RateMultiplier
+		// UserOverrides 只含用户专属平时倍率；高峰时按分组峰谷比例推算（与计费在无专属高峰倍率时同口径）。
+		_, defaultD := group.TokenRatesAt(UserGroupRateOverride{}, evalAt)
+		minD := defaultD
 		for _, override := range in.UserOverrides {
 			if math.IsNaN(override) || math.IsInf(override, 0) || override < 0 {
 				continue
 			}
-			if override < minRate {
-				minRate = override
+			rate := override
+			if _, d := group.TokenRatesAt(UserGroupRateOverride{Rate: &rate}, evalAt); d < minD {
+				minD = d
 			}
 		}
-		minD := minRate * peak
 		deduction := group.ProfitMinMargin + group.ProfitSafetyBuffer
 		thresholdDefault := clampProfitControlThreshold(defaultD * (1 - deduction))
 		thresholdMinD := clampProfitControlThreshold(minD * (1 - deduction))

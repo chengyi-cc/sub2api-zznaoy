@@ -142,7 +142,7 @@ func (r *userGroupRateRepository) GetByUserIDs(ctx context.Context, userIDs []in
 // GetByGroupID 获取指定分组下所有用户的专属配置（rate 与 rpm_override 任一非 NULL 即返回）
 func (r *userGroupRateRepository) GetByGroupID(ctx context.Context, groupID int64) ([]service.UserGroupRateEntry, error) {
 	query := `
-		SELECT ugr.user_id, u.username, u.email, COALESCE(u.notes, ''), u.status, ugr.rate_multiplier, ugr.rpm_override
+		SELECT ugr.user_id, u.username, u.email, COALESCE(u.notes, ''), u.status, ugr.rate_multiplier, ugr.peak_rate_multiplier, ugr.rpm_override
 		FROM user_group_rate_multipliers ugr
 		JOIN users u ON u.id = ugr.user_id AND u.deleted_at IS NULL
 		WHERE ugr.group_id = $1
@@ -158,13 +158,18 @@ func (r *userGroupRateRepository) GetByGroupID(ctx context.Context, groupID int6
 	for rows.Next() {
 		var entry service.UserGroupRateEntry
 		var rate sql.NullFloat64
+		var peakRate sql.NullFloat64
 		var rpm sql.NullInt32
-		if err := rows.Scan(&entry.UserID, &entry.UserName, &entry.UserEmail, &entry.UserNotes, &entry.UserStatus, &rate, &rpm); err != nil {
+		if err := rows.Scan(&entry.UserID, &entry.UserName, &entry.UserEmail, &entry.UserNotes, &entry.UserStatus, &rate, &peakRate, &rpm); err != nil {
 			return nil, err
 		}
 		if rate.Valid {
 			v := rate.Float64
 			entry.RateMultiplier = &v
+		}
+		if peakRate.Valid {
+			v := peakRate.Float64
+			entry.PeakRateMultiplier = &v
 		}
 		if rpm.Valid {
 			v := int(rpm.Int32)
@@ -196,6 +201,29 @@ func (r *userGroupRateRepository) GetByUserAndGroup(ctx context.Context, userID,
 	return &v, nil
 }
 
+// GetOverrideByUserAndGroup 一次读出用户在特定分组的专属倍率与专属高峰倍率（NULL 对应 nil）。
+func (r *userGroupRateRepository) GetOverrideByUserAndGroup(ctx context.Context, userID, groupID int64) (service.UserGroupRateOverride, error) {
+	query := `SELECT rate_multiplier, peak_rate_multiplier FROM user_group_rate_multipliers WHERE user_id = $1 AND group_id = $2`
+	var rate, peakRate sql.NullFloat64
+	err := scanSingleRow(ctx, r.sql, query, []any{userID, groupID}, &rate, &peakRate)
+	if err == sql.ErrNoRows {
+		return service.UserGroupRateOverride{}, nil
+	}
+	if err != nil {
+		return service.UserGroupRateOverride{}, err
+	}
+	var override service.UserGroupRateOverride
+	if rate.Valid {
+		v := rate.Float64
+		override.Rate = &v
+	}
+	if peakRate.Valid {
+		v := peakRate.Float64
+		override.PeakRate = &v
+	}
+	return override, nil
+}
+
 // GetRPMOverrideByUserAndGroup 获取用户在特定分组的 rpm_override（NULL 返回 nil）
 func (r *userGroupRateRepository) GetRPMOverrideByUserAndGroup(ctx context.Context, userID, groupID int64) (*int, error) {
 	query := `SELECT rpm_override FROM user_group_rate_multipliers WHERE user_id = $1 AND group_id = $2`
@@ -215,14 +243,14 @@ func (r *userGroupRateRepository) GetRPMOverrideByUserAndGroup(ctx context.Conte
 }
 
 // SyncUserGroupRates 同步用户的分组专属 rate_multiplier。
-//   - 传入空 map：清空该用户所有行的 rate_multiplier；若 rpm_override 也为 NULL 则整行删除。
-//   - 值为 nil：清空对应行的 rate_multiplier（保留 rpm_override）。
-//   - 值非 nil：upsert rate_multiplier（保留已有 rpm_override）。
+//   - 传入空 map：清空该用户所有行的 rate_multiplier（及依附其上的 peak_rate_multiplier）；若 rpm_override 也为 NULL 则整行删除。
+//   - 值为 nil：清空对应行的 rate_multiplier 与 peak_rate_multiplier（保留 rpm_override）。
+//   - 值非 nil：upsert rate_multiplier（保留已有 peak_rate_multiplier 与 rpm_override）。
 func (r *userGroupRateRepository) SyncUserGroupRates(ctx context.Context, userID int64, rates map[int64]*float64) error {
 	if len(rates) == 0 {
 		if _, err := r.sql.ExecContext(ctx, `
 			UPDATE user_group_rate_multipliers
-			SET rate_multiplier = NULL, updated_at = NOW()
+			SET rate_multiplier = NULL, peak_rate_multiplier = NULL, updated_at = NOW()
 			WHERE user_id = $1
 		`, userID); err != nil {
 			return err
@@ -248,7 +276,7 @@ func (r *userGroupRateRepository) SyncUserGroupRates(ctx context.Context, userID
 	if len(clearGroupIDs) > 0 {
 		if _, err := r.sql.ExecContext(ctx, `
 			UPDATE user_group_rate_multipliers
-			SET rate_multiplier = NULL, updated_at = NOW()
+			SET rate_multiplier = NULL, peak_rate_multiplier = NULL, updated_at = NOW()
 			WHERE user_id = $1 AND group_id = ANY($2)
 		`, userID, pq.Array(clearGroupIDs)); err != nil {
 			return err
@@ -284,10 +312,10 @@ func (r *userGroupRateRepository) SyncUserGroupRates(ctx context.Context, userID
 	return nil
 }
 
-// SyncGroupRateMultipliers 同步分组的 rate_multiplier 部分（不触动 rpm_override）。
+// SyncGroupRateMultipliers 同步分组的 rate_multiplier / peak_rate_multiplier 部分（不触动 rpm_override）。
 // 语义：
-//   - 未出现在 entries 中的用户行：rate_multiplier 归 NULL；若 rpm_override 也为 NULL 则整行删除。
-//   - 出现的用户行：upsert rate_multiplier。
+//   - 未出现在 entries 中的用户行：rate_multiplier 与 peak_rate_multiplier 归 NULL；若 rpm_override 也为 NULL 则整行删除。
+//   - 出现的用户行：upsert rate_multiplier 与 peak_rate_multiplier（PeakRateMultiplier 为 nil 时写 NULL）。
 func (r *userGroupRateRepository) SyncGroupRateMultipliers(ctx context.Context, groupID int64, entries []service.GroupRateMultiplierInput) error {
 	entries = dedupeGroupRateMultiplierEntries(entries)
 
@@ -306,7 +334,7 @@ func (r *userGroupRateRepository) SyncGroupRateMultipliers(ctx context.Context, 
 	if len(keepUserIDs) == 0 {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE user_group_rate_multipliers
-			SET rate_multiplier = NULL, updated_at = NOW()
+			SET rate_multiplier = NULL, peak_rate_multiplier = NULL, updated_at = NOW()
 			WHERE group_id = $1
 		`, groupID); err != nil {
 			return err
@@ -314,7 +342,7 @@ func (r *userGroupRateRepository) SyncGroupRateMultipliers(ctx context.Context, 
 	} else {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE user_group_rate_multipliers
-			SET rate_multiplier = NULL, updated_at = NOW()
+			SET rate_multiplier = NULL, peak_rate_multiplier = NULL, updated_at = NOW()
 			WHERE group_id = $1 AND user_id <> ALL($2)
 		`, groupID, pq.Array(keepUserIDs)); err != nil {
 			return err
@@ -332,18 +360,23 @@ func (r *userGroupRateRepository) SyncGroupRateMultipliers(ctx context.Context, 
 	if len(entries) > 0 {
 		userIDs := make([]int64, len(entries))
 		rates := make([]float64, len(entries))
+		// 专属高峰倍率可空：用 NullFloat64 数组传 NULL，整组写入时同步覆盖（未填即清空）。
+		peakRates := make([]sql.NullFloat64, len(entries))
 		for i, e := range entries {
 			userIDs[i] = e.UserID
 			rates[i] = e.RateMultiplier
+			if e.PeakRateMultiplier != nil {
+				peakRates[i] = sql.NullFloat64{Float64: *e.PeakRateMultiplier, Valid: true}
+			}
 		}
 		now := time.Now()
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO user_group_rate_multipliers (user_id, group_id, rate_multiplier, created_at, updated_at)
-			SELECT data.user_id, $1::bigint, data.rate_multiplier, $2::timestamptz, $2::timestamptz
-			FROM unnest($3::bigint[], $4::double precision[]) AS data(user_id, rate_multiplier)
+			INSERT INTO user_group_rate_multipliers (user_id, group_id, rate_multiplier, peak_rate_multiplier, created_at, updated_at)
+			SELECT data.user_id, $1::bigint, data.rate_multiplier, data.peak_rate_multiplier, $2::timestamptz, $2::timestamptz
+			FROM unnest($3::bigint[], $4::double precision[], $5::double precision[]) AS data(user_id, rate_multiplier, peak_rate_multiplier)
 			ON CONFLICT (user_id, group_id)
-			DO UPDATE SET rate_multiplier = EXCLUDED.rate_multiplier, updated_at = EXCLUDED.updated_at
-		`, groupID, now, pq.Array(userIDs), pq.Array(rates)); err != nil {
+			DO UPDATE SET rate_multiplier = EXCLUDED.rate_multiplier, peak_rate_multiplier = EXCLUDED.peak_rate_multiplier, updated_at = EXCLUDED.updated_at
+		`, groupID, now, pq.Array(userIDs), pq.Array(rates), pq.Array(peakRates)); err != nil {
 			return err
 		}
 	}

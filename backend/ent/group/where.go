@@ -355,6 +355,11 @@ func ProfitSafetyBuffer(v float64) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldProfitSafetyBuffer, v))
 }
 
+// PeakSchedule applies equality check predicate on the "peak_schedule" field. It's identical to PeakScheduleEQ.
+func PeakSchedule(v string) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldPeakSchedule, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldCreatedAt, v))
@@ -2678,6 +2683,71 @@ func ProfitSafetyBufferLT(v float64) predicate.Group {
 // ProfitSafetyBufferLTE applies the LTE predicate on the "profit_safety_buffer" field.
 func ProfitSafetyBufferLTE(v float64) predicate.Group {
 	return predicate.Group(sql.FieldLTE(FieldProfitSafetyBuffer, v))
+}
+
+// PeakScheduleEQ applies the EQ predicate on the "peak_schedule" field.
+func PeakScheduleEQ(v string) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldPeakSchedule, v))
+}
+
+// PeakScheduleNEQ applies the NEQ predicate on the "peak_schedule" field.
+func PeakScheduleNEQ(v string) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldPeakSchedule, v))
+}
+
+// PeakScheduleIn applies the In predicate on the "peak_schedule" field.
+func PeakScheduleIn(vs ...string) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldPeakSchedule, vs...))
+}
+
+// PeakScheduleNotIn applies the NotIn predicate on the "peak_schedule" field.
+func PeakScheduleNotIn(vs ...string) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldPeakSchedule, vs...))
+}
+
+// PeakScheduleGT applies the GT predicate on the "peak_schedule" field.
+func PeakScheduleGT(v string) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldPeakSchedule, v))
+}
+
+// PeakScheduleGTE applies the GTE predicate on the "peak_schedule" field.
+func PeakScheduleGTE(v string) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldPeakSchedule, v))
+}
+
+// PeakScheduleLT applies the LT predicate on the "peak_schedule" field.
+func PeakScheduleLT(v string) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldPeakSchedule, v))
+}
+
+// PeakScheduleLTE applies the LTE predicate on the "peak_schedule" field.
+func PeakScheduleLTE(v string) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldPeakSchedule, v))
+}
+
+// PeakScheduleContains applies the Contains predicate on the "peak_schedule" field.
+func PeakScheduleContains(v string) predicate.Group {
+	return predicate.Group(sql.FieldContains(FieldPeakSchedule, v))
+}
+
+// PeakScheduleHasPrefix applies the HasPrefix predicate on the "peak_schedule" field.
+func PeakScheduleHasPrefix(v string) predicate.Group {
+	return predicate.Group(sql.FieldHasPrefix(FieldPeakSchedule, v))
+}
+
+// PeakScheduleHasSuffix applies the HasSuffix predicate on the "peak_schedule" field.
+func PeakScheduleHasSuffix(v string) predicate.Group {
+	return predicate.Group(sql.FieldHasSuffix(FieldPeakSchedule, v))
+}
+
+// PeakScheduleEqualFold applies the EqualFold predicate on the "peak_schedule" field.
+func PeakScheduleEqualFold(v string) predicate.Group {
+	return predicate.Group(sql.FieldEqualFold(FieldPeakSchedule, v))
+}
+
+// PeakScheduleContainsFold applies the ContainsFold predicate on the "peak_schedule" field.
+func PeakScheduleContainsFold(v string) predicate.Group {
+	return predicate.Group(sql.FieldContainsFold(FieldPeakSchedule, v))
 }
 
 // HasAPIKeys applies the HasEdge predicate on the "api_keys" edge.

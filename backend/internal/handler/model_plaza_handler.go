@@ -85,6 +85,7 @@ type modelPlazaGroup struct {
 	RateMultiplier     float64  `json:"rate_multiplier"`
 	UserRateMultiplier *float64 `json:"user_rate_multiplier,omitempty"`
 	PeakRateEnabled    bool     `json:"peak_rate_enabled"`
+	PeakSchedule       string   `json:"peak_schedule"`
 	PeakStart          string   `json:"peak_start"`
 	PeakEnd            string   `json:"peak_end"`
 	PeakRateMultiplier float64  `json:"peak_rate_multiplier"`
@@ -219,6 +220,7 @@ func toModelPlazaGroupDTO(g *service.PlazaGroup, userRates map[int64]float64) mo
 		SubscriptionType:          g.SubscriptionType,
 		RateMultiplier:            g.RateMultiplier,
 		PeakRateEnabled:           g.PeakRateEnabled,
+		PeakSchedule:              g.PeakSchedule,
 		PeakStart:                 g.PeakStart,
 		PeakEnd:                   g.PeakEnd,
 		PeakRateMultiplier:        g.PeakRateMultiplier,

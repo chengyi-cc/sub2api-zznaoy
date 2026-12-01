@@ -1252,6 +1252,20 @@ func (_u *GroupUpdate) AddProfitSafetyBuffer(v float64) *GroupUpdate {
 	return _u
 }
 
+// SetPeakSchedule sets the "peak_schedule" field.
+func (_u *GroupUpdate) SetPeakSchedule(v string) *GroupUpdate {
+	_u.mutation.SetPeakSchedule(v)
+	return _u
+}
+
+// SetNillablePeakSchedule sets the "peak_schedule" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillablePeakSchedule(v *string) *GroupUpdate {
+	if v != nil {
+		_u.SetPeakSchedule(*v)
+	}
+	return _u
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by IDs.
 func (_u *GroupUpdate) AddAPIKeyIDs(ids ...int64) *GroupUpdate {
 	_u.mutation.AddAPIKeyIDs(ids...)
@@ -1580,6 +1594,11 @@ func (_u *GroupUpdate) check() error {
 	if v, ok := _u.mutation.MaxReasoningEffortOverLimit(); ok {
 		if err := group.MaxReasoningEffortOverLimitValidator(v); err != nil {
 			return &ValidationError{Name: "max_reasoning_effort_over_limit", err: fmt.Errorf(`ent: validator failed for field "Group.max_reasoning_effort_over_limit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.PeakSchedule(); ok {
+		if err := group.PeakScheduleValidator(v); err != nil {
+			return &ValidationError{Name: "peak_schedule", err: fmt.Errorf(`ent: validator failed for field "Group.peak_schedule": %w`, err)}
 		}
 	}
 	return nil
@@ -1959,6 +1978,9 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedProfitSafetyBuffer(); ok {
 		_spec.AddField(group.FieldProfitSafetyBuffer, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.PeakSchedule(); ok {
+		_spec.SetField(group.FieldPeakSchedule, field.TypeString, value)
 	}
 	if _u.mutation.APIKeysCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -3489,6 +3511,20 @@ func (_u *GroupUpdateOne) AddProfitSafetyBuffer(v float64) *GroupUpdateOne {
 	return _u
 }
 
+// SetPeakSchedule sets the "peak_schedule" field.
+func (_u *GroupUpdateOne) SetPeakSchedule(v string) *GroupUpdateOne {
+	_u.mutation.SetPeakSchedule(v)
+	return _u
+}
+
+// SetNillablePeakSchedule sets the "peak_schedule" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillablePeakSchedule(v *string) *GroupUpdateOne {
+	if v != nil {
+		_u.SetPeakSchedule(*v)
+	}
+	return _u
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by IDs.
 func (_u *GroupUpdateOne) AddAPIKeyIDs(ids ...int64) *GroupUpdateOne {
 	_u.mutation.AddAPIKeyIDs(ids...)
@@ -3830,6 +3866,11 @@ func (_u *GroupUpdateOne) check() error {
 	if v, ok := _u.mutation.MaxReasoningEffortOverLimit(); ok {
 		if err := group.MaxReasoningEffortOverLimitValidator(v); err != nil {
 			return &ValidationError{Name: "max_reasoning_effort_over_limit", err: fmt.Errorf(`ent: validator failed for field "Group.max_reasoning_effort_over_limit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.PeakSchedule(); ok {
+		if err := group.PeakScheduleValidator(v); err != nil {
+			return &ValidationError{Name: "peak_schedule", err: fmt.Errorf(`ent: validator failed for field "Group.peak_schedule": %w`, err)}
 		}
 	}
 	return nil
@@ -4226,6 +4267,9 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.AddedProfitSafetyBuffer(); ok {
 		_spec.AddField(group.FieldProfitSafetyBuffer, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.PeakSchedule(); ok {
+		_spec.SetField(group.FieldPeakSchedule, field.TypeString, value)
 	}
 	if _u.mutation.APIKeysCleared() {
 		edge := &sqlgraph.EdgeSpec{

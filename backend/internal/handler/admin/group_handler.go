@@ -208,6 +208,7 @@ type CreateGroupRequest struct {
 	VideoRateIndependent            bool                          `json:"video_rate_independent"`
 	VideoRateMultiplier             *float64                      `json:"video_rate_multiplier"`
 	PeakRateEnabled                 bool                          `json:"peak_rate_enabled"`
+	PeakSchedule                    string                        `json:"peak_schedule"`
 	PeakStart                       string                        `json:"peak_start"`
 	PeakEnd                         string                        `json:"peak_end"`
 	PeakRateMultiplier              *float64                      `json:"peak_rate_multiplier"`
@@ -286,6 +287,7 @@ type UpdateGroupRequest struct {
 	VideoRateIndependent            *bool                         `json:"video_rate_independent"`
 	VideoRateMultiplier             *float64                      `json:"video_rate_multiplier"`
 	PeakRateEnabled                 *bool                         `json:"peak_rate_enabled"`
+	PeakSchedule                    *string                       `json:"peak_schedule"`
 	PeakStart                       *string                       `json:"peak_start"`
 	PeakEnd                         *string                       `json:"peak_end"`
 	PeakRateMultiplier              *float64                      `json:"peak_rate_multiplier"`
@@ -658,7 +660,7 @@ func (h *GroupHandler) Create(c *gin.Context) {
 		sanitizeCreateGroupRequestForSimpleMode(&req)
 	}
 
-	if err := service.ValidatePeakRateConfig(req.SubscriptionType, req.PeakRateEnabled, req.PeakStart, req.PeakEnd, float64ValueOrDefault(req.PeakRateMultiplier, 1.0)); err != nil {
+	if err := service.ValidatePeakRateConfig(req.PeakRateEnabled, req.PeakSchedule, req.PeakStart, req.PeakEnd, float64ValueOrDefault(req.PeakRateMultiplier, req.RateMultiplier)); err != nil {
 		response.BadRequest(c, err.Error())
 		return
 	}
@@ -693,6 +695,7 @@ func (h *GroupHandler) Create(c *gin.Context) {
 		VideoRateIndependent:            req.VideoRateIndependent,
 		VideoRateMultiplier:             req.VideoRateMultiplier,
 		PeakRateEnabled:                 req.PeakRateEnabled,
+		PeakSchedule:                    req.PeakSchedule,
 		PeakStart:                       req.PeakStart,
 		PeakEnd:                         req.PeakEnd,
 		PeakRateMultiplier:              req.PeakRateMultiplier,
@@ -842,6 +845,7 @@ func (h *GroupHandler) Update(c *gin.Context) {
 		VideoRateIndependent:            req.VideoRateIndependent,
 		VideoRateMultiplier:             req.VideoRateMultiplier,
 		PeakRateEnabled:                 req.PeakRateEnabled,
+		PeakSchedule:                    req.PeakSchedule,
 		PeakStart:                       req.PeakStart,
 		PeakEnd:                         req.PeakEnd,
 		PeakRateMultiplier:              req.PeakRateMultiplier,

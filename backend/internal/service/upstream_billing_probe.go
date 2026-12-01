@@ -170,6 +170,7 @@ type upstreamBillingProbeResponse struct {
 	UserRateMultiplier      *float64 `json:"user_rate_multiplier"`
 	ResolvedRateMultiplier  *float64 `json:"resolved_rate_multiplier"`
 	PeakRateEnabled         *bool    `json:"peak_rate_enabled"`
+	PeakSchedule            *string  `json:"peak_schedule"`
 	PeakStart               *string  `json:"peak_start"`
 	PeakEnd                 *string  `json:"peak_end"`
 	PeakRateMultiplier      *float64 `json:"peak_rate_multiplier"`
@@ -978,16 +979,30 @@ func parseUpstreamBillingProbeResponse(body []byte) (map[string]any, error) {
 		data["user_rate_multiplier"] = *response.UserRateMultiplier
 	}
 	if *response.PeakRateEnabled {
-		if response.PeakStart == nil || response.PeakEnd == nil || response.Timezone == nil ||
+		// peak_schedule 为 v1 可选扩展：缺省即 custom（单一时段）；deepseek_official 不带 peak_start/peak_end。
+		schedule := PeakScheduleCustom
+		if response.PeakSchedule != nil && *response.PeakSchedule != "" {
+			schedule = *response.PeakSchedule
+		}
+		if schedule != PeakScheduleCustom && schedule != PeakScheduleDeepSeekOfficial {
+			return nil, fmt.Errorf("unsupported peak schedule")
+		}
+		customWindowMissing := schedule == PeakScheduleCustom &&
+			(response.PeakStart == nil || response.PeakEnd == nil || *response.PeakStart == "" || *response.PeakEnd == "")
+		if customWindowMissing || response.Timezone == nil ||
 			response.PeakRateMultiplier == nil || response.AppliedPeakMultiplier == nil ||
-			*response.PeakStart == "" || *response.PeakEnd == "" || *response.Timezone == "" ||
+			*response.Timezone == "" ||
 			*response.PeakRateMultiplier < 0 || *response.AppliedPeakMultiplier < 0 ||
 			math.IsNaN(*response.PeakRateMultiplier) || math.IsInf(*response.PeakRateMultiplier, 0) ||
 			math.IsNaN(*response.AppliedPeakMultiplier) || math.IsInf(*response.AppliedPeakMultiplier, 0) {
 			return nil, fmt.Errorf("incomplete peak billing response")
 		}
-		data["peak_start"] = *response.PeakStart
-		data["peak_end"] = *response.PeakEnd
+		if schedule == PeakScheduleCustom {
+			data["peak_start"] = *response.PeakStart
+			data["peak_end"] = *response.PeakEnd
+		} else {
+			data["peak_schedule"] = schedule
+		}
 		data["peak_rate_multiplier"] = *response.PeakRateMultiplier
 		data["applied_peak_multiplier"] = *response.AppliedPeakMultiplier
 		data["timezone"] = *response.Timezone
@@ -1065,6 +1080,17 @@ func upstreamBillingPeakMultiplierAt(data map[string]any, now time.Time) (float6
 		return 0, false
 	}
 	if !peakEnabled {
+		return 1, true
+	}
+
+	if schedule, _ := data["peak_schedule"].(string); schedule == PeakScheduleDeepSeekOfficial {
+		peakMultiplier, multiplierOK := resolveAccountExtraNumber(data, "peak_rate_multiplier")
+		if !multiplierOK || peakMultiplier < 0 || math.IsNaN(peakMultiplier) || math.IsInf(peakMultiplier, 0) {
+			return 0, false
+		}
+		if isDeepSeekOfficialPeakAt(now) {
+			return peakMultiplier, true
+		}
 		return 1, true
 	}
 

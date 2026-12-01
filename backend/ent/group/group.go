@@ -154,6 +154,8 @@ const (
 	FieldProfitMinMargin = "profit_min_margin"
 	// FieldProfitSafetyBuffer holds the string denoting the profit_safety_buffer field in the database.
 	FieldProfitSafetyBuffer = "profit_safety_buffer"
+	// FieldPeakSchedule holds the string denoting the peak_schedule field in the database.
+	FieldPeakSchedule = "peak_schedule"
 	// EdgeAPIKeys holds the string denoting the api_keys edge name in mutations.
 	EdgeAPIKeys = "api_keys"
 	// EdgeRedeemCodes holds the string denoting the redeem_codes edge name in mutations.
@@ -298,6 +300,7 @@ var Columns = []string{
 	FieldProfitControlEnabled,
 	FieldProfitMinMargin,
 	FieldProfitSafetyBuffer,
+	FieldPeakSchedule,
 }
 
 var (
@@ -449,6 +452,10 @@ var (
 	DefaultProfitMinMargin float64
 	// DefaultProfitSafetyBuffer holds the default value on creation for the "profit_safety_buffer" field.
 	DefaultProfitSafetyBuffer float64
+	// DefaultPeakSchedule holds the default value on creation for the "peak_schedule" field.
+	DefaultPeakSchedule string
+	// PeakScheduleValidator is a validator for the "peak_schedule" field. It is called by the builders before save.
+	PeakScheduleValidator func(string) error
 )
 
 // OrderOption defines the ordering options for the Group queries.
@@ -757,6 +764,11 @@ func ByProfitMinMargin(opts ...sql.OrderTermOption) OrderOption {
 // ByProfitSafetyBuffer orders the results by the profit_safety_buffer field.
 func ByProfitSafetyBuffer(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldProfitSafetyBuffer, opts...).ToFunc()
+}
+
+// ByPeakSchedule orders the results by the peak_schedule field.
+func ByPeakSchedule(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPeakSchedule, opts...).ToFunc()
 }
 
 // ByAPIKeysCount orders the results by api_keys count.

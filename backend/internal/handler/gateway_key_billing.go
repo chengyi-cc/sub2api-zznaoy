@@ -17,13 +17,17 @@ const keyBillingInfoSchemaVersion = 1
 
 type keyBillingInfoResponse struct {
 	*service.BillingGroupInfo
-	Object                  string    `json:"object"`
-	SchemaVersion           int       `json:"schema_version"`
-	BillingScope            string    `json:"billing_scope"`
-	GroupRateMultiplier     float64   `json:"group_rate_multiplier"`
-	UserRateMultiplier      *float64  `json:"user_rate_multiplier,omitempty"`
-	ResolvedRateMultiplier  float64   `json:"resolved_rate_multiplier"`
-	PeakRateEnabled         bool      `json:"peak_rate_enabled"`
+	Object                 string   `json:"object"`
+	SchemaVersion          int      `json:"schema_version"`
+	BillingScope           string   `json:"billing_scope"`
+	GroupRateMultiplier    float64  `json:"group_rate_multiplier"`
+	UserRateMultiplier     *float64 `json:"user_rate_multiplier,omitempty"`
+	ResolvedRateMultiplier float64  `json:"resolved_rate_multiplier"`
+	PeakRateEnabled        bool     `json:"peak_rate_enabled"`
+	// PeakSchedule 为 schema v1 的可选扩展：custom（单一时段，带 peak_start/peak_end/timezone）
+	// 或 deepseek_official（DeepSeek 官方峰谷时段，不带 peak_start/peak_end）。
+	// 不认识本字段的旧解析方会因缺 peak_start/peak_end 拒绝 deepseek_official 响应（显式失败而非错算）。
+	PeakSchedule            *string   `json:"peak_schedule,omitempty"`
 	PeakStart               *string   `json:"peak_start,omitempty"`
 	PeakEnd                 *string   `json:"peak_end,omitempty"`
 	PeakRateMultiplier      *float64  `json:"peak_rate_multiplier,omitempty"`
@@ -54,13 +58,13 @@ func (h *GatewayHandler) KeyBillingInfo(c *gin.Context) {
 		return
 	}
 
-	resolvedRate, ok := h.resolveKeyBillingRate(c, apiKey)
+	override, ok := h.resolveKeyBillingRate(c, apiKey)
 	if !ok {
 		h.errorResponse(c, http.StatusInternalServerError, "api_error", "Billing information is unavailable")
 		return
 	}
 
-	info := buildKeyBillingInfo(apiKey, resolvedRate, timezone.Now())
+	info := buildKeyBillingInfo(apiKey, override, timezone.Now())
 	if keyBillingIncludes(c, "group") {
 		group, err := h.apiKeyService.GetBillingGroupInfo(c.Request.Context(), *apiKey.GroupID, c.GetHeader("Accept-Language"))
 		if err != nil {
@@ -89,29 +93,37 @@ func keyBillingIncludes(c *gin.Context, section string) bool {
 	return false
 }
 
-func (h *GatewayHandler) resolveKeyBillingRate(c *gin.Context, apiKey *service.APIKey) (float64, bool) {
-	groupRate := apiKey.Group.RateMultiplier
+func (h *GatewayHandler) resolveKeyBillingRate(c *gin.Context, apiKey *service.APIKey) (service.UserGroupRateOverride, bool) {
 	switch apiKey.Group.Platform {
 	case service.PlatformOpenAI, service.PlatformGrok:
 		if h.openAIGatewayService == nil {
-			return 0, false
+			return service.UserGroupRateOverride{}, false
 		}
-		return h.openAIGatewayService.ResolveUserGroupRateMultiplier(c.Request.Context(), apiKey.UserID, *apiKey.GroupID, groupRate), true
+		return h.openAIGatewayService.ResolveUserGroupRateOverride(c.Request.Context(), apiKey.UserID, *apiKey.GroupID), true
 	default:
 		if h.gatewayService == nil {
-			return 0, false
+			return service.UserGroupRateOverride{}, false
 		}
-		return h.gatewayService.ResolveUserGroupRateMultiplier(c.Request.Context(), apiKey.UserID, *apiKey.GroupID, groupRate), true
+		return h.gatewayService.ResolveUserGroupRateOverride(c.Request.Context(), apiKey.UserID, *apiKey.GroupID), true
 	}
 }
 
-func buildKeyBillingInfo(apiKey *service.APIKey, resolvedRate float64, now time.Time) keyBillingInfoResponse {
+// buildKeyBillingInfo 按 schema v1 语义输出：resolved_rate_multiplier 为平时倍率，
+// peak_rate_multiplier / applied_peak_multiplier 为相对 resolved 的因子
+// （effective = resolved × applied）。分组内部存的是高峰绝对倍率，这里换算为因子以保持协议兼容；
+// 平时倍率为 0 时因子无定义，按 1 输出（旧解析方会因 effective 不一致而显式拒绝）。
+func buildKeyBillingInfo(apiKey *service.APIKey, override service.UserGroupRateOverride, now time.Time) keyBillingInfoResponse {
 	groupRate := apiKey.Group.RateMultiplier
 	var userRate *float64
-	if resolvedRate != groupRate {
-		userRate = &resolvedRate
+	if override.Rate != nil {
+		v := *override.Rate
+		userRate = &v
 	}
-	appliedPeak := apiKey.Group.PeakMultiplierAt(now)
+	resolvedRate, effectiveRate := apiKey.Group.TokenRatesAt(override, now)
+	appliedPeak := 1.0
+	if resolvedRate > 0 {
+		appliedPeak = effectiveRate / resolvedRate
+	}
 
 	response := keyBillingInfoResponse{
 		Object:                  "sub2api.key_billing",
@@ -121,13 +133,24 @@ func buildKeyBillingInfo(apiKey *service.APIKey, resolvedRate float64, now time.
 		UserRateMultiplier:      userRate,
 		ResolvedRateMultiplier:  resolvedRate,
 		PeakRateEnabled:         apiKey.Group.PeakRateEnabled,
-		EffectiveRateMultiplier: resolvedRate * appliedPeak,
+		EffectiveRateMultiplier: effectiveRate,
 		ObservedAt:              now.UTC(),
 	}
 	if apiKey.Group.PeakRateEnabled {
-		response.PeakStart = &apiKey.Group.PeakStart
-		response.PeakEnd = &apiKey.Group.PeakEnd
-		response.PeakRateMultiplier = &apiKey.Group.PeakRateMultiplier
+		// 高峰因子：以"处于高峰时"的生效倍率相对平时倍率换算，与当前是否处于高峰无关。
+		peakFactor := 1.0
+		if resolvedRate > 0 {
+			_, peakEffective := apiKey.Group.PeakTokenRates(override)
+			peakFactor = peakEffective / resolvedRate
+		}
+		schedule := apiKey.Group.EffectivePeakSchedule()
+		response.PeakSchedule = &schedule
+		if schedule == service.PeakScheduleCustom {
+			start, end := apiKey.Group.PeakStart, apiKey.Group.PeakEnd
+			response.PeakStart = &start
+			response.PeakEnd = &end
+		}
+		response.PeakRateMultiplier = &peakFactor
 		response.AppliedPeakMultiplier = &appliedPeak
 		tz := timezone.Location().String()
 		response.Timezone = &tz

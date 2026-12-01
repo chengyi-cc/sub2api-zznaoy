@@ -55,7 +55,7 @@ func (Group) Fields() []ent.Field {
 		// 高峰时段倍率（added by migration 158）
 		field.Bool("peak_rate_enabled").
 			Default(false).
-			Comment("是否启用高峰时段倍率"),
+			Comment("是否启用高峰时段倍率（余额与订阅分组均可）"),
 		field.String("peak_start").
 			MaxLen(5).
 			Default("").
@@ -67,7 +67,7 @@ func (Group) Fields() []ent.Field {
 		field.Float("peak_rate_multiplier").
 			SchemaType(map[string]string{dialect.Postgres: "decimal(10,4)"}).
 			Default(1.0).
-			Comment("高峰时段叠加倍率，仅在 peak_rate_enabled 且处于 [peak_start, peak_end) 时乘入文本倍率"),
+			Comment("高峰时段的实际 token 倍率（绝对值，替代 rate_multiplier；migration 254 前为叠加因子）"),
 		field.Bool("is_exclusive").
 			Default(false),
 		field.String("status").
@@ -314,6 +314,11 @@ func (Group) Fields() []ent.Field {
 			SchemaType(map[string]string{dialect.Postgres: "decimal(10,4)"}).
 			Default(0).
 			Comment("安全缓冲，小数；与 margin 相加后从下游倍率中扣除，默认 0"),
+		// 高峰时段方案（added by migration 254）
+		field.String("peak_schedule").
+			MaxLen(32).
+			Default("custom").
+			Comment("高峰时段方案：custom=自定义 [peak_start, peak_end)；deepseek_official=跟随 DeepSeek 官方峰谷时段"),
 	}
 }
 

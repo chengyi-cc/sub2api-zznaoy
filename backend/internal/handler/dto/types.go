@@ -119,8 +119,9 @@ type Group struct {
 	BatchImageHoldMultiplier     float64 `json:"batch_image_hold_multiplier"`
 	VideoRateIndependent         bool    `json:"video_rate_independent"`
 	VideoRateMultiplier          float64 `json:"video_rate_multiplier"`
-	// 高峰时段倍率配置
+	// 高峰时段倍率配置；PeakRateMultiplier 为高峰时段实际倍率（绝对值）
 	PeakRateEnabled    bool     `json:"peak_rate_enabled"`
+	PeakSchedule       string   `json:"peak_schedule"`
 	PeakStart          string   `json:"peak_start"`
 	PeakEnd            string   `json:"peak_end"`
 	PeakRateMultiplier float64  `json:"peak_rate_multiplier"`

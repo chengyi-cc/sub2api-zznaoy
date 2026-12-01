@@ -21,6 +21,7 @@ type AvailableGroupRef struct {
 	SubscriptionType   string
 	RateMultiplier     float64
 	PeakRateEnabled    bool
+	PeakSchedule       string
 	PeakStart          string
 	PeakEnd            string
 	PeakRateMultiplier float64
@@ -72,6 +73,7 @@ func (s *ChannelService) ListAvailable(ctx context.Context) ([]AvailableChannel,
 			SubscriptionType:   g.SubscriptionType,
 			RateMultiplier:     g.RateMultiplier,
 			PeakRateEnabled:    g.PeakRateEnabled,
+			PeakSchedule:       g.EffectivePeakSchedule(),
 			PeakStart:          g.PeakStart,
 			PeakEnd:            g.PeakEnd,
 			PeakRateMultiplier: g.PeakRateMultiplier,

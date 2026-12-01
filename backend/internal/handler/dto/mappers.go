@@ -203,6 +203,7 @@ func groupFromServiceBase(g *service.Group) Group {
 		VideoRateIndependent:            g.VideoRateIndependent,
 		VideoRateMultiplier:             g.VideoRateMultiplier,
 		PeakRateEnabled:                 g.PeakRateEnabled,
+		PeakSchedule:                    g.EffectivePeakSchedule(),
 		PeakStart:                       g.PeakStart,
 		PeakEnd:                         g.PeakEnd,
 		PeakRateMultiplier:              g.PeakRateMultiplier,

@@ -37,11 +37,11 @@ func (s *GatewayService) withGatewayProfitControlGate(ctx context.Context, group
 		}
 	}
 
-	downstream := billingGroup.RateMultiplier
+	var override UserGroupRateOverride
 	if userID, _ := ctx.Value(ctxkey.UserID).(int64); userID > 0 {
-		downstream = s.ResolveUserGroupRateMultiplier(ctx, userID, billingGroup.ID, billingGroup.RateMultiplier)
+		override = s.ResolveUserGroupRateOverride(ctx, userID, billingGroup.ID)
 	}
-	downstream *= billingGroup.PeakMultiplierAt(pricingAt)
+	_, downstream := billingGroup.TokenRatesAt(override, pricingAt)
 	threshold := clampProfitControlThreshold(downstream * (1 - group.ProfitMinMargin - group.ProfitSafetyBuffer))
 
 	gate := &openAIProfitControlGate{

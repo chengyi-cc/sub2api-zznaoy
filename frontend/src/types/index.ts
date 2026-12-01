@@ -625,6 +625,7 @@ export interface Group {
   audio_stt_price_per_hour: number | null
   // 高峰时段倍率配置
   peak_rate_enabled: boolean
+  peak_schedule?: string
   peak_start: string
   peak_end: string
   peak_rate_multiplier: number
@@ -849,6 +850,7 @@ export interface CreateGroupRequest {
   audio_tts_price_per_million_chars?: number | null
   audio_stt_price_per_hour?: number | null
   peak_rate_enabled?: boolean
+  peak_schedule?: string
   peak_start?: string
   peak_end?: string
   peak_rate_multiplier?: number
@@ -918,6 +920,7 @@ export interface UpdateGroupRequest {
   audio_tts_price_per_million_chars?: number | null
   audio_stt_price_per_hour?: number | null
   peak_rate_enabled?: boolean
+  peak_schedule?: string
   peak_start?: string
   peak_end?: string
   peak_rate_multiplier?: number
@@ -1104,6 +1107,7 @@ export interface UpstreamBillingData {
   user_rate_multiplier?: number
   resolved_rate_multiplier: number
   peak_rate_enabled: boolean
+  peak_schedule?: string
   peak_start?: string
   peak_end?: string
   peak_rate_multiplier?: number

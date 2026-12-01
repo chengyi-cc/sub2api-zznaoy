@@ -127,10 +127,11 @@ type APIKeyAuthGroupSnapshot struct {
 	// ReasoningEffortMappings rewrites explicit effort values before the ceiling.
 	ReasoningEffortMappings []ReasoningEffortMapping `json:"reasoning_effort_mappings"`
 
-	// 高峰时段倍率：PeakRateEnabled 为 true 且请求时刻处于 [PeakStart, PeakEnd) 时，
-	// token 计费倍率额外乘以 PeakRateMultiplier（详见 Group.PeakMultiplierAt）。
+	// 高峰时段倍率：PeakRateEnabled 为 true 且请求时刻处于高峰时段（PeakSchedule 决定判定方式）时，
+	// token 计费倍率改用 PeakRateMultiplier（高峰实际倍率，绝对值；详见 Group.TokenRatesAt）。
 	// 必须随快照缓存，否则扣费路径拿到的 apiKey.Group 缺字段、高峰倍率失效。
 	PeakRateEnabled    bool    `json:"peak_rate_enabled"`
+	PeakSchedule       string  `json:"peak_schedule,omitempty"`
 	PeakStart          string  `json:"peak_start"`
 	PeakEnd            string  `json:"peak_end"`
 	PeakRateMultiplier float64 `json:"peak_rate_multiplier"`

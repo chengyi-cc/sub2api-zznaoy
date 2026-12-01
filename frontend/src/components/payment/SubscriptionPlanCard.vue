@@ -160,7 +160,7 @@ const planCurrencySymbol = computed(() => currencySymbol(props.plan.currency || 
 const hasPeakRate = computed(() => groupHasPeakRate(props.plan))
 
 const peakRateDisplay = computed(() => {
-  return formatPeakRateWindow(props.plan, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset))
+  return formatPeakRateWindow(props.plan, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset), t)
 })
 
 const MODEL_SCOPE_LABELS: Record<string, string> = {

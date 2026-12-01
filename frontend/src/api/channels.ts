@@ -15,6 +15,7 @@ export interface UserAvailableGroup {
   /** 分组默认倍率。用户专属倍率（若有）通过 /groups/rates 获取后在前端 join。 */
   rate_multiplier: number
   peak_rate_enabled: boolean
+  peak_schedule?: string
   peak_start: string
   peak_end: string
   peak_rate_multiplier: number

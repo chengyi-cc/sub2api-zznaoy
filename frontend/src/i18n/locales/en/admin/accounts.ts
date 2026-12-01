@@ -427,6 +427,7 @@ export default {
         userRate: 'User rate: {value}x',
         peakRate: 'Peak: {start}-{end}, {value}x ({timezone})',
         noPeakRate: 'Peak rate: disabled',
+        peakRateDeepSeekOfficial: 'Peak: DeepSeek official hours, {value}x',
         effectiveRate: 'Current rate: {value}x',
         updatedAt: 'Updated: {value}',
         nextProbeAt: 'Next probe: {value}',

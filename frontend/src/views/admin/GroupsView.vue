@@ -1163,51 +1163,83 @@
           </div>
         </div>
 
-        <!-- 高峰时段倍率配置（仅订阅类型分组） -->
-        <div v-if="createForm.subscription_type === 'subscription'" class="border-t pt-4">
+        <!-- 高峰时段倍率配置（余额与订阅分组均可） -->
+        <div class="border-t pt-4">
           <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2">
             <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
               <input
                 v-model="createForm.peak_rate_enabled"
                 type="checkbox"
+                data-testid="createForm-peak-rate-enabled"
                 class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
               <span>{{ t("admin.groups.peakRate.enable") }}</span>
             </label>
           </div>
-          <div
-            v-if="createForm.peak_rate_enabled"
-            class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3"
-          >
-            <div>
-              <label class="input-label">{{ t("admin.groups.peakRate.peakStart") }}</label>
-              <input
-                v-model="createForm.peak_start"
-                type="time"
+          <template v-if="createForm.peak_rate_enabled">
+            <div class="mb-3">
+              <label class="input-label">{{ t("admin.groups.peakRate.schedule") }}</label>
+              <select
+                v-model="createForm.peak_schedule"
+                data-testid="createForm-peak-schedule"
                 class="input"
-              />
+              >
+                <option value="custom">{{ t("admin.groups.peakRate.scheduleCustom") }}</option>
+                <option value="deepseek_official">{{ t("admin.groups.peakRate.scheduleDeepSeekOfficial") }}</option>
+              </select>
+              <p
+                v-if="createForm.peak_schedule === 'deepseek_official'"
+                class="mt-1 text-xs text-gray-500 dark:text-gray-400"
+              >
+                {{ t("admin.groups.peakRate.scheduleDeepSeekOfficialHint") }}
+              </p>
             </div>
-            <div>
-              <label class="input-label">{{ t("admin.groups.peakRate.peakEnd") }}</label>
-              <input
-                v-model="createForm.peak_end"
-                type="time"
-                class="input"
-              />
+            <div class="mb-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <template v-if="createForm.peak_schedule !== 'deepseek_official'">
+                <div>
+                  <label class="input-label">{{ t("admin.groups.peakRate.peakStart") }}</label>
+                  <input
+                    v-model="createForm.peak_start"
+                    type="time"
+                    class="input"
+                  />
+                </div>
+                <div>
+                  <label class="input-label">{{ t("admin.groups.peakRate.peakEnd") }}</label>
+                  <input
+                    v-model="createForm.peak_end"
+                    type="time"
+                    class="input"
+                  />
+                </div>
+              </template>
+              <div>
+                <label class="input-label">{{ t("admin.groups.peakRate.peakMultiplier") }}</label>
+                <input
+                  v-model.number="createForm.peak_rate_multiplier"
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  class="input"
+                  data-testid="createForm-peak-rate-multiplier"
+                  :placeholder="String(createForm.rate_multiplier ?? 1)"
+                  :title="t('admin.groups.peakRate.multiplierHint')"
+                />
+              </div>
             </div>
-            <div>
-              <label class="input-label">{{ t("admin.groups.peakRate.peakMultiplier") }}</label>
-              <input
-                v-model.number="createForm.peak_rate_multiplier"
-                type="number"
-                step="0.001"
-                min="0"
-                class="input"
-                placeholder="1"
-                :title="t('admin.groups.peakRate.multiplierHint')"
-              />
-            </div>
-          </div>
+            <p class="mb-1 text-xs text-gray-500 dark:text-gray-400">
+              {{ t("admin.groups.peakRate.multiplierHint") }}
+            </p>
+            <p
+              v-if="createForm.platform === 'deepseek'"
+              class="mb-1 text-xs text-amber-600 dark:text-amber-400"
+            >
+              {{ t("admin.groups.peakRate.deepseekPriceHint") }}
+            </p>
+            <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
+              {{ t("admin.groups.peakRate.userPeakHint") }}
+            </p>
+          </template>
         </div>
 
         <!-- 分组利润控制（五个平台 token 请求） -->
@@ -2759,51 +2791,83 @@
           </div>
         </div>
 
-        <!-- 高峰时段倍率配置（仅订阅类型分组） -->
-        <div v-if="editForm.subscription_type === 'subscription'" class="border-t pt-4">
+        <!-- 高峰时段倍率配置（余额与订阅分组均可） -->
+        <div class="border-t pt-4">
           <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2">
             <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
               <input
                 v-model="editForm.peak_rate_enabled"
                 type="checkbox"
+                data-testid="editForm-peak-rate-enabled"
                 class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
               <span>{{ t("admin.groups.peakRate.enable") }}</span>
             </label>
           </div>
-          <div
-            v-if="editForm.peak_rate_enabled"
-            class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3"
-          >
-            <div>
-              <label class="input-label">{{ t("admin.groups.peakRate.peakStart") }}</label>
-              <input
-                v-model="editForm.peak_start"
-                type="time"
+          <template v-if="editForm.peak_rate_enabled">
+            <div class="mb-3">
+              <label class="input-label">{{ t("admin.groups.peakRate.schedule") }}</label>
+              <select
+                v-model="editForm.peak_schedule"
+                data-testid="editForm-peak-schedule"
                 class="input"
-              />
+              >
+                <option value="custom">{{ t("admin.groups.peakRate.scheduleCustom") }}</option>
+                <option value="deepseek_official">{{ t("admin.groups.peakRate.scheduleDeepSeekOfficial") }}</option>
+              </select>
+              <p
+                v-if="editForm.peak_schedule === 'deepseek_official'"
+                class="mt-1 text-xs text-gray-500 dark:text-gray-400"
+              >
+                {{ t("admin.groups.peakRate.scheduleDeepSeekOfficialHint") }}
+              </p>
             </div>
-            <div>
-              <label class="input-label">{{ t("admin.groups.peakRate.peakEnd") }}</label>
-              <input
-                v-model="editForm.peak_end"
-                type="time"
-                class="input"
-              />
+            <div class="mb-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <template v-if="editForm.peak_schedule !== 'deepseek_official'">
+                <div>
+                  <label class="input-label">{{ t("admin.groups.peakRate.peakStart") }}</label>
+                  <input
+                    v-model="editForm.peak_start"
+                    type="time"
+                    class="input"
+                  />
+                </div>
+                <div>
+                  <label class="input-label">{{ t("admin.groups.peakRate.peakEnd") }}</label>
+                  <input
+                    v-model="editForm.peak_end"
+                    type="time"
+                    class="input"
+                  />
+                </div>
+              </template>
+              <div>
+                <label class="input-label">{{ t("admin.groups.peakRate.peakMultiplier") }}</label>
+                <input
+                  v-model.number="editForm.peak_rate_multiplier"
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  class="input"
+                  data-testid="editForm-peak-rate-multiplier"
+                  :placeholder="String(editForm.rate_multiplier ?? 1)"
+                  :title="t('admin.groups.peakRate.multiplierHint')"
+                />
+              </div>
             </div>
-            <div>
-              <label class="input-label">{{ t("admin.groups.peakRate.peakMultiplier") }}</label>
-              <input
-                v-model.number="editForm.peak_rate_multiplier"
-                type="number"
-                step="0.001"
-                min="0"
-                class="input"
-                placeholder="1"
-                :title="t('admin.groups.peakRate.multiplierHint')"
-              />
-            </div>
-          </div>
+            <p class="mb-1 text-xs text-gray-500 dark:text-gray-400">
+              {{ t("admin.groups.peakRate.multiplierHint") }}
+            </p>
+            <p
+              v-if="editForm.platform === 'deepseek'"
+              class="mb-1 text-xs text-amber-600 dark:text-amber-400"
+            >
+              {{ t("admin.groups.peakRate.deepseekPriceHint") }}
+            </p>
+            <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
+              {{ t("admin.groups.peakRate.userPeakHint") }}
+            </p>
+          </template>
         </div>
 
         <!-- 分组利润控制（五个平台 token 请求） -->
@@ -4897,11 +4961,12 @@ const createForm = reactive({
   audio_realtime_price_per_min: null as number | null,
   audio_tts_price_per_million_chars: null as number | null,
   audio_stt_price_per_hour: null as number | null,
-  // 高峰时段倍率配置
+  // 高峰时段倍率配置；peak_rate_multiplier 为高峰实际倍率，留空时提交费率倍数
   peak_rate_enabled: false,
+  peak_schedule: "custom",
   peak_start: "",
   peak_end: "",
-  peak_rate_multiplier: 1.0,
+  peak_rate_multiplier: null as number | string | null,
   // 分组利润控制（五个 token 平台）；界面按百分比输入，提交时转小数
   profit_control_enabled: false,
   profit_min_margin_percent: 0,
@@ -5266,11 +5331,12 @@ const editForm = reactive({
   audio_realtime_price_per_min: null as number | null,
   audio_tts_price_per_million_chars: null as number | null,
   audio_stt_price_per_hour: null as number | null,
-  // 高峰时段倍率配置
+  // 高峰时段倍率配置；peak_rate_multiplier 为高峰实际倍率，留空时提交费率倍数
   peak_rate_enabled: false,
+  peak_schedule: "custom",
   peak_start: "",
   peak_end: "",
-  peak_rate_multiplier: 1.0,
+  peak_rate_multiplier: null as number | string | null,
   // 分组利润控制（五个 token 平台）；界面按百分比输入，提交时转小数
   profit_control_enabled: false,
   profit_min_margin_percent: 0,
@@ -5319,9 +5385,10 @@ type ImagePricingFormState = {
   image_price_2k: number | string | null;
   image_price_4k: number | string | null;
   peak_rate_enabled: boolean;
+  peak_schedule: string;
   peak_start: string;
   peak_end: string;
-  peak_rate_multiplier: number;
+  peak_rate_multiplier: number | string | null;
 };
 
 type VideoPricingFormState = {
@@ -5741,9 +5808,10 @@ const closeCreateModal = () => {
   createForm.audio_tts_price_per_million_chars = null;
   createForm.audio_stt_price_per_hour = null;
   createForm.peak_rate_enabled = false;
+  createForm.peak_schedule = "custom";
   createForm.peak_start = "";
   createForm.peak_end = "";
-  createForm.peak_rate_multiplier = 1.0;
+  createForm.peak_rate_multiplier = null;
   createForm.profit_control_enabled = false;
   createForm.profit_min_margin_percent = 0;
   createForm.profit_safety_buffer_percent = 0;
@@ -5795,6 +5863,18 @@ const normalizeRateMultiplier = (
   }
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 1;
+};
+
+// 高峰倍率是高峰时段的实际倍率（绝对值）；留空或非法时取费率倍数，即高峰不加价。
+const resolvePeakRateMultiplier = (
+  value: number | string | null | undefined,
+  rateMultiplier: number | string | null | undefined,
+): number => {
+  if (value !== null && value !== undefined && value !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+  }
+  return normalizeRateMultiplier(rateMultiplier);
 };
 
 // 利润控制表单辅助（换算与校验逻辑见 groupsProfitControl.ts，便于单测）。
@@ -5857,6 +5937,11 @@ const handleCreateGroup = async () => {
     // 构建请求数据，包含模型路由配置
     const requestData = {
       ...createGroupForm,
+      // 表单里高峰倍率可留空（string/null），提交前统一解析为数值
+      peak_rate_multiplier: resolvePeakRateMultiplier(
+        createForm.peak_rate_multiplier,
+        createForm.rate_multiplier,
+      ),
       force_openai_fast: normalizeGroupOpenAIFast(
         createForm.platform,
         createForm.force_openai_fast,
@@ -5961,11 +6046,9 @@ const handleCreateGroup = async () => {
       requestData.web_search_price_per_call,
     );
     requestData.peak_rate_enabled = createForm.peak_rate_enabled;
+    requestData.peak_schedule = createForm.peak_schedule;
     requestData.peak_start = createForm.peak_start;
     requestData.peak_end = createForm.peak_end;
-    requestData.peak_rate_multiplier = normalizeRateMultiplier(
-      createForm.peak_rate_multiplier,
-    );
     const payload = authStore.isSimpleMode
       ? {
           name: createForm.name,
@@ -6043,9 +6126,10 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.audio_tts_price_per_million_chars = group.audio_tts_price_per_million_chars ?? null;
   editForm.audio_stt_price_per_hour = group.audio_stt_price_per_hour ?? null;
   editForm.peak_rate_enabled = group.peak_rate_enabled ?? false;
+  editForm.peak_schedule = group.peak_schedule || "custom";
   editForm.peak_start = group.peak_start ?? "";
   editForm.peak_end = group.peak_end ?? "";
-  editForm.peak_rate_multiplier = group.peak_rate_multiplier ?? 1.0;
+  editForm.peak_rate_multiplier = group.peak_rate_multiplier ?? null;
   editForm.profit_control_enabled = group.profit_control_enabled ?? false;
   editForm.profit_min_margin_percent = decimalToPercent(
     group.profit_min_margin ?? 0,
@@ -6138,9 +6222,10 @@ const closeEditModal = () => {
   editModelRoutingRules.value = [];
   editForm.copy_accounts_from_group_ids = [];
   editForm.peak_rate_enabled = false;
+  editForm.peak_schedule = "custom";
   editForm.peak_start = "";
   editForm.peak_end = "";
-  editForm.peak_rate_multiplier = 1.0;
+  editForm.peak_rate_multiplier = null;
   editForm.profit_control_enabled = false;
   editForm.profit_min_margin_percent = 0;
   editForm.profit_safety_buffer_percent = 0;
@@ -6209,6 +6294,11 @@ const handleUpdateGroup = async () => {
     // 转换 fallback_group_id: null -> 0 (后端使用 0 表示清除)
     const payload = {
       ...editForm,
+      // 表单里高峰倍率可留空（string/null），提交前统一解析为数值
+      peak_rate_multiplier: resolvePeakRateMultiplier(
+        editForm.peak_rate_multiplier,
+        editForm.rate_multiplier,
+      ),
       force_openai_fast: normalizeGroupOpenAIFast(
         editForm.platform,
         editForm.force_openai_fast,
@@ -6328,11 +6418,9 @@ const handleUpdateGroup = async () => {
       payload.web_search_price_per_call,
     );
     payload.peak_rate_enabled = editForm.peak_rate_enabled;
+    payload.peak_schedule = editForm.peak_schedule;
     payload.peak_start = editForm.peak_start;
     payload.peak_end = editForm.peak_end;
-    payload.peak_rate_multiplier = normalizeRateMultiplier(
-      editForm.peak_rate_multiplier,
-    );
     const requestData = authStore.isSimpleMode
       ? {
           name: editForm.name,
@@ -6611,31 +6699,13 @@ const confirmDelete = async () => {
   }
 };
 
-// 监听 subscription_type 变化，订阅模式时 is_exclusive 默认为 true；标准模式清空高峰配置
+// 监听 subscription_type 变化，订阅模式时 is_exclusive 默认为 true（高峰倍率余额与订阅分组均可用，不再清空）
 watch(
   () => createForm.subscription_type,
   (newVal) => {
     if (newVal === "subscription") {
       createForm.is_exclusive = true;
       createForm.fallback_group_id_on_invalid_request = null;
-    } else {
-      createForm.peak_rate_enabled = false;
-      createForm.peak_start = "";
-      createForm.peak_end = "";
-      createForm.peak_rate_multiplier = 1.0;
-    }
-  },
-);
-
-// 编辑表单：切回标准模式时清空高峰配置，避免残留随更新请求提交被后端拒绝
-watch(
-  () => editForm.subscription_type,
-  (newVal) => {
-    if (newVal !== "subscription") {
-      editForm.peak_rate_enabled = false;
-      editForm.peak_start = "";
-      editForm.peak_end = "";
-      editForm.peak_rate_multiplier = 1.0;
     }
   },
 );

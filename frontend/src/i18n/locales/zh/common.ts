@@ -5,6 +5,7 @@ export default {
     justNow: '刚刚',
     peakRateTooltip: '高峰倍率：{window}',
     peakRateImageNote: '；token 计费的图片 token 同样适用，图片按次计费不受高峰影响',
+    peakScheduleDeepSeekOfficial: '工作日 09:00-12:00、14:00-18:00（北京时间，周末全天低谷）',
     save: '保存',
     saved: '保存成功',
     deleted: '删除成功',

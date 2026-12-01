@@ -343,7 +343,7 @@ function subscriptionHasPeakRate(sub: { group?: PeakRateFields | null }): boolea
 }
 
 function subscriptionPeakRateLabel(sub: { group?: PeakRateFields | null }): string {
-  return formatPeakRateWindow(sub.group, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset))
+  return formatPeakRateWindow(sub.group, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset), t)
 }
 
 const loading = ref(true)
@@ -802,7 +802,7 @@ function planHasPeakRate(plan: SubscriptionPlan): boolean {
 }
 
 function planPeakRateLabel(plan: SubscriptionPlan): string {
-  return formatPeakRateWindow(plan, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset))
+  return formatPeakRateWindow(plan, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset), t)
 }
 
 function selectPlan(plan: SubscriptionPlan) {

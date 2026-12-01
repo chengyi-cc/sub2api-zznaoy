@@ -137,9 +137,27 @@ describe('PlazaGroupSection 高峰配置传递', () => {
       })
     )
     const table = wrapper.findComponent(PlazaModelPricingTable)
-    // appStore mock 无 server_utc_offset,窗口描述不带时区标注
-    expect(table.props('peakWindow')).toBe('14:00-18:00 ×1.5')
+    // appStore mock 无 server_utc_offset,窗口描述不带时区标注;倍率单独传(高峰实际倍率,绝对值)
+    expect(table.props('peakWindow')).toBe('14:00-18:00')
     expect(table.props('peakRateMultiplier')).toBe(1.5)
+  })
+
+  it('余额分组 DeepSeek 官方时段:窗口取官方时段文案,专属倍率按分组峰谷比例推算', () => {
+    const wrapper = mountSection(
+      group({
+        subscription_type: 'standard',
+        rate_multiplier: 0.06,
+        user_rate_multiplier: 0.05,
+        peak_rate_enabled: true,
+        peak_schedule: 'deepseek_official',
+        peak_start: '',
+        peak_end: '',
+        peak_rate_multiplier: 0.12
+      })
+    )
+    const table = wrapper.findComponent(PlazaModelPricingTable)
+    expect(table.props('peakWindow')).toBe('common.peakScheduleDeepSeekOfficial')
+    expect(table.props('peakRateMultiplier')).toBeCloseTo(0.1, 10)
   })
 
   it('分组未启用高峰时窗口描述为空串', () => {

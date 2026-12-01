@@ -46,7 +46,7 @@ describe('group rate multiplier request ownership', () => {
     expect(wrapper.get('tbody').text()).not.toContain('user1@example.com')
     await wrapper.get('tbody input[type="number"]').setValue('3')
     await wrapper.findAll('button').find(button => button.text() === 'common.save')!.trigger('click')
-    expect(mocks.batchSetGroupRateMultipliers).toHaveBeenCalledWith(2, [{ user_id: 2, rate_multiplier: 3 }])
+    expect(mocks.batchSetGroupRateMultipliers).toHaveBeenCalledWith(2, [{ user_id: 2, rate_multiplier: 3, peak_rate_multiplier: null }])
   })
 
   it('does not end the new load or report an error when an old request fails', async () => {

@@ -57,6 +57,7 @@ func (h *PaymentHandler) GetPlans(c *gin.Context) {
 		GroupName          string   `json:"group_name"`
 		RateMultiplier     float64  `json:"rate_multiplier"`
 		PeakRateEnabled    bool     `json:"peak_rate_enabled"`
+		PeakSchedule       string   `json:"peak_schedule"`
 		PeakStart          string   `json:"peak_start"`
 		PeakEnd            string   `json:"peak_end"`
 		PeakRateMultiplier float64  `json:"peak_rate_multiplier"`
@@ -79,7 +80,7 @@ func (h *PaymentHandler) GetPlans(c *gin.Context) {
 		result = append(result, planWithPlatform{
 			ID: int64(p.ID), GroupID: p.GroupID,
 			GroupPlatform: gi.Platform, GroupName: gi.I18n.LocalizeName(c.GetHeader("Accept-Language"), gi.Name),
-			RateMultiplier: gi.RateMultiplier, PeakRateEnabled: gi.PeakRateEnabled,
+			RateMultiplier: gi.RateMultiplier, PeakRateEnabled: gi.PeakRateEnabled, PeakSchedule: gi.PeakSchedule,
 			PeakStart: gi.PeakStart, PeakEnd: gi.PeakEnd, PeakRateMultiplier: gi.PeakRateMultiplier,
 			Name: p.Name, Description: p.Description, Price: p.Price, OriginalPrice: p.OriginalPrice,
 			Currency:     p.Currency,
@@ -128,7 +129,7 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 			ID: int64(p.ID), GroupID: p.GroupID,
 			GroupPlatform: gi.Platform, GroupName: gi.I18n.LocalizeName(c.GetHeader("Accept-Language"), gi.Name),
 			RateMultiplier:  gi.RateMultiplier,
-			PeakRateEnabled: gi.PeakRateEnabled, PeakStart: gi.PeakStart,
+			PeakRateEnabled: gi.PeakRateEnabled, PeakSchedule: gi.PeakSchedule, PeakStart: gi.PeakStart,
 			PeakEnd: gi.PeakEnd, PeakRateMultiplier: gi.PeakRateMultiplier,
 			DailyLimitUSD:  gi.DailyLimitUSD,
 			WeeklyLimitUSD: gi.WeeklyLimitUSD, MonthlyLimitUSD: gi.MonthlyLimitUSD,
@@ -186,6 +187,7 @@ type checkoutPlan struct {
 	GroupName          string   `json:"group_name"`
 	RateMultiplier     float64  `json:"rate_multiplier"`
 	PeakRateEnabled    bool     `json:"peak_rate_enabled"`
+	PeakSchedule       string   `json:"peak_schedule"`
 	PeakStart          string   `json:"peak_start"`
 	PeakEnd            string   `json:"peak_end"`
 	PeakRateMultiplier float64  `json:"peak_rate_multiplier"`

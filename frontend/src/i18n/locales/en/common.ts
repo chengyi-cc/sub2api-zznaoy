@@ -5,6 +5,7 @@ export default {
     justNow: 'just now',
     peakRateTooltip: 'Peak rate: {window}',
     peakRateImageNote: '; image tokens billed as tokens are also affected, per-image billing is unaffected',
+    peakScheduleDeepSeekOfficial: 'Weekdays 09:00-12:00 & 14:00-18:00 (Beijing time; weekends off-peak)',
     save: 'Save',
     saved: 'Saved successfully',
     deleted: 'Deleted successfully',

@@ -940,6 +940,20 @@ func (_c *GroupCreate) SetNillableProfitSafetyBuffer(v *float64) *GroupCreate {
 	return _c
 }
 
+// SetPeakSchedule sets the "peak_schedule" field.
+func (_c *GroupCreate) SetPeakSchedule(v string) *GroupCreate {
+	_c.mutation.SetPeakSchedule(v)
+	return _c
+}
+
+// SetNillablePeakSchedule sets the "peak_schedule" field if the given value is not nil.
+func (_c *GroupCreate) SetNillablePeakSchedule(v *string) *GroupCreate {
+	if v != nil {
+		_c.SetPeakSchedule(*v)
+	}
+	return _c
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by IDs.
 func (_c *GroupCreate) AddAPIKeyIDs(ids ...int64) *GroupCreate {
 	_c.mutation.AddAPIKeyIDs(ids...)
@@ -1257,6 +1271,10 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultProfitSafetyBuffer
 		_c.mutation.SetProfitSafetyBuffer(v)
 	}
+	if _, ok := _c.mutation.PeakSchedule(); !ok {
+		v := group.DefaultPeakSchedule
+		_c.mutation.SetPeakSchedule(v)
+	}
 	return nil
 }
 
@@ -1472,6 +1490,14 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.ProfitSafetyBuffer(); !ok {
 		return &ValidationError{Name: "profit_safety_buffer", err: errors.New(`ent: missing required field "Group.profit_safety_buffer"`)}
+	}
+	if _, ok := _c.mutation.PeakSchedule(); !ok {
+		return &ValidationError{Name: "peak_schedule", err: errors.New(`ent: missing required field "Group.peak_schedule"`)}
+	}
+	if v, ok := _c.mutation.PeakSchedule(); ok {
+		if err := group.PeakScheduleValidator(v); err != nil {
+			return &ValidationError{Name: "peak_schedule", err: fmt.Errorf(`ent: validator failed for field "Group.peak_schedule": %w`, err)}
+		}
 	}
 	return nil
 }
@@ -1775,6 +1801,10 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ProfitSafetyBuffer(); ok {
 		_spec.SetField(group.FieldProfitSafetyBuffer, field.TypeFloat64, value)
 		_node.ProfitSafetyBuffer = value
+	}
+	if value, ok := _c.mutation.PeakSchedule(); ok {
+		_spec.SetField(group.FieldPeakSchedule, field.TypeString, value)
+		_node.PeakSchedule = value
 	}
 	if nodes := _c.mutation.APIKeysIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -3021,6 +3051,18 @@ func (u *GroupUpsert) UpdateProfitSafetyBuffer() *GroupUpsert {
 // AddProfitSafetyBuffer adds v to the "profit_safety_buffer" field.
 func (u *GroupUpsert) AddProfitSafetyBuffer(v float64) *GroupUpsert {
 	u.Add(group.FieldProfitSafetyBuffer, v)
+	return u
+}
+
+// SetPeakSchedule sets the "peak_schedule" field.
+func (u *GroupUpsert) SetPeakSchedule(v string) *GroupUpsert {
+	u.Set(group.FieldPeakSchedule, v)
+	return u
+}
+
+// UpdatePeakSchedule sets the "peak_schedule" field to the value that was provided on create.
+func (u *GroupUpsert) UpdatePeakSchedule() *GroupUpsert {
+	u.SetExcluded(group.FieldPeakSchedule)
 	return u
 }
 
@@ -4343,6 +4385,20 @@ func (u *GroupUpsertOne) AddProfitSafetyBuffer(v float64) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdateProfitSafetyBuffer() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateProfitSafetyBuffer()
+	})
+}
+
+// SetPeakSchedule sets the "peak_schedule" field.
+func (u *GroupUpsertOne) SetPeakSchedule(v string) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetPeakSchedule(v)
+	})
+}
+
+// UpdatePeakSchedule sets the "peak_schedule" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdatePeakSchedule() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdatePeakSchedule()
 	})
 }
 
@@ -5831,6 +5887,20 @@ func (u *GroupUpsertBulk) AddProfitSafetyBuffer(v float64) *GroupUpsertBulk {
 func (u *GroupUpsertBulk) UpdateProfitSafetyBuffer() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateProfitSafetyBuffer()
+	})
+}
+
+// SetPeakSchedule sets the "peak_schedule" field.
+func (u *GroupUpsertBulk) SetPeakSchedule(v string) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetPeakSchedule(v)
+	})
+}
+
+// UpdatePeakSchedule sets the "peak_schedule" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdatePeakSchedule() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdatePeakSchedule()
 	})
 }
 

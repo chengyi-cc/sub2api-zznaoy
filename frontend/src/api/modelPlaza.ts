@@ -67,6 +67,7 @@ export interface ModelPlazaGroup {
   /** 登录且管理员为该用户配了专属倍率时返回；生效倍率 = user_rate ?? rate_multiplier。 */
   user_rate_multiplier?: number
   peak_rate_enabled: boolean
+  peak_schedule?: string
   peak_start: string
   peak_end: string
   peak_rate_multiplier: number

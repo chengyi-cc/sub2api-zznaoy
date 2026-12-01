@@ -1251,6 +1251,12 @@ func init() {
 	groupDescProfitSafetyBuffer := groupFields[65].Descriptor()
 	// group.DefaultProfitSafetyBuffer holds the default value on creation for the profit_safety_buffer field.
 	group.DefaultProfitSafetyBuffer = groupDescProfitSafetyBuffer.Default.(float64)
+	// groupDescPeakSchedule is the schema descriptor for peak_schedule field.
+	groupDescPeakSchedule := groupFields[66].Descriptor()
+	// group.DefaultPeakSchedule holds the default value on creation for the peak_schedule field.
+	group.DefaultPeakSchedule = groupDescPeakSchedule.Default.(string)
+	// group.PeakScheduleValidator is a validator for the "peak_schedule" field. It is called by the builders before save.
+	group.PeakScheduleValidator = groupDescPeakSchedule.Validators[0].(func(string) error)
 	idempotencyrecordMixin := schema.IdempotencyRecord{}.Mixin()
 	idempotencyrecordMixinFields0 := idempotencyrecordMixin[0].Fields()
 	_ = idempotencyrecordMixinFields0

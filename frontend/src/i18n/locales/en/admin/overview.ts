@@ -1036,6 +1036,10 @@ export default {
       rateAdjusted: 'Rates adjusted successfully',
       rateSaved: 'Rate multipliers saved',
       finalRate: 'Final Rate',
+      peakRateColumn: 'Peak Rate',
+      peakRatePlaceholder: 'Auto',
+      peakRateAuto: 'Auto {value}',
+      peakRateColumnHint: 'Only used when the group has peak pricing enabled; leave empty to scale from the user rate by the group peak ratio.',
       unsavedChanges: 'Unsaved changes',
       revertChanges: 'Revert',
       userInfo: 'User Info',
@@ -1133,10 +1137,16 @@ export default {
       },
       peakRate: {
         enable: 'Enable peak rate multiplier',
+        schedule: 'Peak hours',
+        scheduleCustom: 'Custom window',
+        scheduleDeepSeekOfficial: 'Follow DeepSeek official',
+        scheduleDeepSeekOfficialHint: 'Weekdays 09:00-12:00 and 14:00-18:00 Beijing time are peak; weekends are off-peak all day. Matches the peak-price hours of the DeepSeek default price card.',
         peakStart: 'Peak start',
         peakEnd: 'Peak end',
         peakMultiplier: 'Peak multiplier',
-        multiplierHint: 'Applies to token billing multiplier; image tokens in token billing are also affected. 0 means peak token requests are billed at 0x.'
+        multiplierHint: 'Used as-is during peak hours (not a factor on top of the rate multiplier), e.g. rate 0.06 and peak 0.12. Applies to token billing, including image tokens billed as tokens; per-image billing is unaffected. 0 makes peak token requests free.',
+        deepseekPriceHint: 'With the DeepSeek default price card, peak-hour unit prices are already 2× the off-peak price; the peak multiplier applies on top of the peak price.',
+        userPeakHint: 'When a user-specific rate has no peak rate of its own, the peak rate is scaled by the group peak multiplier ÷ rate multiplier.'
       },
       profitControl: {
         enable: 'Enable profit control',

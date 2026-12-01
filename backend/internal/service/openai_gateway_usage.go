@@ -117,11 +117,22 @@ func (s *OpenAIGatewayService) ResolveUserGroupRateMultiplier(ctx context.Contex
 	if s == nil {
 		return groupDefaultMultiplier
 	}
-	resolver := s.userGroupRateResolver
-	if resolver == nil {
-		resolver = newUserGroupRateResolver(nil, nil, resolveUserGroupRateCacheTTL(s.cfg), nil, "service.openai_gateway")
+	return s.userGroupRateResolverOrNew().Resolve(ctx, userID, groupID, groupDefaultMultiplier)
+}
+
+func (s *OpenAIGatewayService) userGroupRateResolverOrNew() *userGroupRateResolver {
+	if s.userGroupRateResolver != nil {
+		return s.userGroupRateResolver
 	}
-	return resolver.Resolve(ctx, userID, groupID, groupDefaultMultiplier)
+	return newUserGroupRateResolver(nil, nil, resolveUserGroupRateCacheTTL(s.cfg), nil, "service.openai_gateway")
+}
+
+// ResolveUserGroupRateOverride 返回用户在分组的专属倍率覆盖（平时 + 高峰），与 OpenAI 用量计费同源同缓存。
+func (s *OpenAIGatewayService) ResolveUserGroupRateOverride(ctx context.Context, userID, groupID int64) UserGroupRateOverride {
+	if s == nil {
+		return UserGroupRateOverride{}
+	}
+	return s.userGroupRateResolverOrNew().ResolveOverride(ctx, userID, groupID)
 }
 
 // openAIUsagePricingAt 返回本次用量记录使用的定价时刻：优先请求级 PricingAt
@@ -221,8 +232,13 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	if s.cfg != nil {
 		multiplier = s.cfg.Default.RateMultiplier
 	}
+	var rateOverride UserGroupRateOverride
 	if apiKey.GroupID != nil && apiKey.Group != nil {
-		multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, apiKey.Group.RateMultiplier)
+		multiplier = apiKey.Group.RateMultiplier
+		rateOverride = s.ResolveUserGroupRateOverride(ctx, user.ID, *apiKey.GroupID)
+		if rateOverride.Rate != nil {
+			multiplier = *rateOverride.Rate
+		}
 	}
 	// token 倍率叠加高峰因子（token 计费含图片 token，图片按次倍率不受影响）。
 	// 高峰因子按请求级 PricingAt 现算（与利润门 D 同源同刻，跨峰谷请求不中途
@@ -230,7 +246,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	// Resolve，以免污染 user:group 倍率缓存。
 	baseMultiplier := multiplier
 	pricingAt := openAIUsagePricingAt(input)
-	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, baseMultiplier, pricingAt)
+	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, rateOverride, baseMultiplier, pricingAt)
 	videoMultiplier := resolveVideoRateMultiplier(apiKey, baseMultiplier)
 
 	var cost *CostBreakdown

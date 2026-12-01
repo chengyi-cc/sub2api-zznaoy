@@ -307,16 +307,24 @@ func isDeepSeekModel(model string) bool {
 // 01:00–04:00 与 06:00–10:00 UTC（半开区间），仅工作日；
 // 周末（北京时间周六/周日）全天低谷。北京时间用固定 +8 偏移（无夏令时）。
 func deepseekPeakMultiplierAt(now time.Time) float64 {
-	beijing := now.In(time.FixedZone("Asia/Shanghai", 8*3600))
-	switch beijing.Weekday() {
-	case time.Saturday, time.Sunday:
-		return 1.0
-	}
-	switch h := now.UTC().Hour(); {
-	case h >= 1 && h < 4, h >= 6 && h < 10:
+	if isDeepSeekOfficialPeakAt(now) {
 		return 2.0
 	}
 	return 1.0
+}
+
+// isDeepSeekOfficialPeakAt 判定时刻 now 是否处于 DeepSeek 官方高峰时段：
+// 01:00–04:00 与 06:00–10:00 UTC（半开区间），仅工作日；北京时间周六/周日全天低谷。
+// 默认价卡的高峰 2× 价（deepseekPeakMultiplierAt）与分组 peak_schedule=deepseek_official
+// 的高峰倍率共用本函数，保证二者时段完全一致。
+func isDeepSeekOfficialPeakAt(now time.Time) bool {
+	beijing := now.In(time.FixedZone("Asia/Shanghai", 8*3600))
+	switch beijing.Weekday() {
+	case time.Saturday, time.Sunday:
+		return false
+	}
+	h := now.UTC().Hour()
+	return (h >= 1 && h < 4) || (h >= 6 && h < 10)
 }
 
 // isDeepSeekProModel 判断模型名是否归入 deepseek-v4-pro 档（含版本化名称，

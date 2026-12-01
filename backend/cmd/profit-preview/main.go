@@ -28,6 +28,7 @@ type inputGroup struct {
 	ProfitMinMargin      float64 `json:"profit_min_margin"`
 	ProfitSafetyBuffer   float64 `json:"profit_safety_buffer"`
 	PeakRateEnabled      bool    `json:"peak_rate_enabled"`
+	PeakSchedule         string  `json:"peak_schedule"`
 	PeakStart            string  `json:"peak_start"`
 	PeakEnd              string  `json:"peak_end"`
 	PeakRateMultiplier   float64 `json:"peak_rate_multiplier"`
@@ -166,6 +167,7 @@ func parsePreviewInputs(raw []byte, assumeEnabled bool) ([]service.ProfitPreview
 			ProfitMinMargin:      entry.Group.ProfitMinMargin,
 			ProfitSafetyBuffer:   entry.Group.ProfitSafetyBuffer,
 			PeakRateEnabled:      entry.Group.PeakRateEnabled,
+			PeakSchedule:         entry.Group.PeakSchedule,
 			PeakStart:            entry.Group.PeakStart,
 			PeakEnd:              entry.Group.PeakEnd,
 			PeakRateMultiplier:   entry.Group.PeakRateMultiplier,

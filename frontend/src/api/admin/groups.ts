@@ -338,6 +338,8 @@ export interface GroupRateMultiplierEntry {
   user_status: string
   rate_multiplier?: number | null
   rpm_override?: number | null
+  /** 专属高峰倍率（绝对值）；缺省表示按分组峰谷比例由 rate_multiplier 推算 */
+  peak_rate_multiplier?: number | null
 }
 
 /**
@@ -378,11 +380,12 @@ export async function clearGroupRateMultipliers(id: number): Promise<{ message: 
 
 /**
  * Batch set rate multipliers for users in a group
- * Only touches rate_multiplier column; preserves rpm_override on existing rows.
+ * Touches rate_multiplier / peak_rate_multiplier columns; preserves rpm_override on existing rows.
+ * peak_rate_multiplier 省略或为 null 时清空专属高峰倍率（按分组比例推算）。
  */
 export async function batchSetGroupRateMultipliers(
   id: number,
-  entries: Array<{ user_id: number; rate_multiplier: number }>
+  entries: Array<{ user_id: number; rate_multiplier: number; peak_rate_multiplier?: number | null }>
 ): Promise<{ message: string }> {
   const { data } = await apiClient.put<{ message: string }>(
     `/admin/groups/${id}/rate-multipliers`,

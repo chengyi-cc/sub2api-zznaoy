@@ -13,6 +13,7 @@
           :rate-multiplier="group.rate_multiplier"
           :user-rate-multiplier="group.user_rate_multiplier ?? null"
           :peak-rate-enabled="group.peak_rate_enabled"
+          :peak-schedule="group.peak_schedule"
           :peak-start="group.peak_start"
           :peak-end="group.peak_end"
           :peak-rate-multiplier="group.peak_rate_multiplier"
@@ -64,7 +65,7 @@
         :video-rate-independent="group.video_rate_independent"
         :video-rate-multiplier="group.video_rate_multiplier"
         :peak-window="peakWindow"
-        :peak-rate-multiplier="group.peak_rate_multiplier"
+        :peak-rate-multiplier="displayPeakRate"
       />
       <p v-else class="px-5 py-4 text-center text-sm text-gray-400 dark:text-dark-500">
         {{ t('modelPlaza.detail.noModels') }}
@@ -82,7 +83,7 @@ import PlazaModelPricingTable from './PlazaModelPricingTable.vue'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import type { GroupPlatform, SubscriptionType } from '@/types'
 import { platformBorderStrongClass } from '@/utils/platformColors'
-import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
+import { hasPeakRate, formatPeakWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { useAppStore } from '@/stores/app'
 
 const props = defineProps<{
@@ -92,20 +93,31 @@ const props = defineProps<{
 const { t } = useI18n()
 const appStore = useAppStore()
 
-/** 高峰窗口描述(含倍率与服务器时区标注);分组未启用高峰为空串。 */
+/** 高峰时段描述(仅时段与时区标注,倍率由文案单独展示);分组未启用高峰为空串。 */
 const peakWindow = computed(() => {
   if (!hasPeakRate(props.group)) return ''
-  return formatPeakRateWindow(
+  return formatPeakWindow(
     props.group,
-    serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset)
+    serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset),
+    t
   )
+})
+
+/**
+ * 高峰时段的实际倍率(绝对值)。用户有专属倍率时按分组"高峰 ÷ 平时"比例推算,
+ * 与后端未设专属高峰倍率时的计费口径一致。
+ */
+const displayPeakRate = computed(() => {
+  const { peak_rate_multiplier: peak, rate_multiplier: base, user_rate_multiplier: userRate } = props.group
+  if (userRate == null || !(base > 0)) return peak
+  return parseFloat(((userRate * peak) / base).toFixed(6))
 })
 
 const peakNote = computed(() => {
   if (!peakWindow.value) return ''
   return t('modelPlaza.detail.peakNote', {
     window: peakWindow.value,
-    multiplier: props.group.peak_rate_multiplier
+    multiplier: displayPeakRate.value
   })
 })
 

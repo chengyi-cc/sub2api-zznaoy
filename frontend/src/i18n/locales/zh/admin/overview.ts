@@ -1053,6 +1053,10 @@ export default {
       rateAdjusted: '倍率已批量调整',
       rateSaved: '专属倍率已保存',
       finalRate: '最终倍率',
+      peakRateColumn: '专属高峰倍率',
+      peakRatePlaceholder: '按比例',
+      peakRateAuto: '按比例 {value}',
+      peakRateColumnHint: '仅在分组启用高峰倍率时生效；留空则按分组峰谷比例由专属倍率自动推算',
       unsavedChanges: '有未保存的修改',
       revertChanges: '撤销修改',
       userInfo: '用户信息',
@@ -1130,10 +1134,16 @@ export default {
       },
       peakRate: {
         enable: '启用高峰倍率',
+        schedule: '高峰时段',
+        scheduleCustom: '自定义时段',
+        scheduleDeepSeekOfficial: '跟随 DeepSeek 官方',
+        scheduleDeepSeekOfficialHint: '工作日北京时间 09:00-12:00、14:00-18:00 为高峰，周末全天低谷；与 DeepSeek 默认价卡的高峰价时段一致',
         peakStart: '高峰开始',
         peakEnd: '高峰结束',
         peakMultiplier: '高峰倍率',
-        multiplierHint: '作用于 token 计费倍率；token 计费的图片 token 同样适用，0 表示高峰 token 请求按 0 倍计费'
+        multiplierHint: '高峰时段直接使用这个倍率（不是乘在费率倍数上的系数），例如费率倍数 0.06、高峰倍率 0.12。作用于 token 计费，token 计费的图片 token 同样适用，图片按次计费不受影响；0 表示高峰 token 请求免费',
+        deepseekPriceHint: 'DeepSeek 模型走默认价卡时，高峰时段的单价本身已是低谷价 ×2，高峰倍率乘在高峰单价上',
+        userPeakHint: '用户专属倍率未单独设置高峰倍率时，高峰按本分组「高峰倍率 ÷ 费率倍数」的比例自动推算'
       },
       profitControl: {
         enable: '启用利润控制',

@@ -22,9 +22,12 @@ type Group struct {
 	I18n           GroupI18n // 名称与描述的界面语言译文；缺失的语言沿用 Name/Description
 	Platform       string
 	RateMultiplier float64
-	// 高峰时段倍率：peak_rate_enabled 为 true 且当前时刻处于 [PeakStart, PeakEnd) 时，
-	// token 计费倍率额外乘以 PeakRateMultiplier。详见 PeakMultiplierAt。
+	// 高峰时段倍率：peak_rate_enabled 为 true 且处于高峰时段（PeakSchedule 决定判定方式）时，
+	// token 计费倍率改用 PeakRateMultiplier。注意 PeakRateMultiplier 是高峰时段的实际倍率
+	// （绝对值，如平时 0.06、高峰 0.12），不是叠加在 RateMultiplier 上的因子（migration 254 起）。
+	// 详见 IsPeakAt / TokenRatesAt。
 	PeakRateEnabled    bool
+	PeakSchedule       string // custom | deepseek_official，见 PeakSchedule* 常量
 	PeakStart          string
 	PeakEnd            string
 	PeakRateMultiplier float64
@@ -295,42 +298,123 @@ func parseMinutes(hhmm string) (int, bool) {
 	return h*60 + m, true
 }
 
-// PeakMultiplierAt 返回指定时刻 now 的高峰因子。
-//   - 未启用 / 未配置 / 配置非法（start>=end 或格式错误） / 非高峰时段 → 返回 1.0（安全降级）
-//   - 区间为左闭右开 [PeakStart, PeakEnd)，仅支持当日区间，不支持跨天（如 22:00-次日02:00）
-//   - 时刻基于全局系统时区（timezone.Location）判定
+// 高峰时段方案（groups.peak_schedule）。
+const (
+	// PeakScheduleCustom 自定义单一时段 [PeakStart, PeakEnd)，按全局系统时区（timezone.Location）
+	// 每天判定；仅支持当日区间，不支持跨天（如 22:00-次日02:00）。
+	PeakScheduleCustom = "custom"
+	// PeakScheduleDeepSeekOfficial 跟随 DeepSeek 官方峰谷时段：工作日 01:00–04:00 与
+	// 06:00–10:00 UTC（北京时间 09–12、14–18），北京时间周六/周日全天低谷。
+	// 与 DeepSeek 默认价卡的高峰 2× 价同源（isDeepSeekOfficialPeakAt），PeakStart/PeakEnd 不参与判定。
+	PeakScheduleDeepSeekOfficial = "deepseek_official"
+)
+
+// IsValidPeakSchedule 判断高峰时段方案取值是否合法（空串按 custom 处理）。
+func IsValidPeakSchedule(schedule string) bool {
+	switch schedule {
+	case "", PeakScheduleCustom, PeakScheduleDeepSeekOfficial:
+		return true
+	}
+	return false
+}
+
+// EffectivePeakSchedule 返回分组实际使用的高峰时段方案（空串/未知值按 custom）。
+func (g *Group) EffectivePeakSchedule() string {
+	if g != nil && g.PeakSchedule == PeakScheduleDeepSeekOfficial {
+		return PeakScheduleDeepSeekOfficial
+	}
+	return PeakScheduleCustom
+}
+
+// IsPeakAt 判定时刻 now 是否处于本分组生效的高峰时段。
+//   - 未启用 / 未配置 / 配置非法（start>=end 或格式错误）→ false（安全降级为平时倍率）
+//   - custom：左闭右开 [PeakStart, PeakEnd)，基于全局系统时区判定
+//   - deepseek_official：见 isDeepSeekOfficialPeakAt
 //
-// 该方法是纯函数，不读取任何外部状态，便于单测。
-func (g *Group) PeakMultiplierAt(now time.Time) float64 {
-	if g == nil || !g.IsSubscriptionType() || !g.PeakRateEnabled || g.PeakStart == "" || g.PeakEnd == "" {
-		return 1.0
+// 余额（standard）与订阅分组均适用。该方法是纯函数，便于单测。
+func (g *Group) IsPeakAt(now time.Time) bool {
+	if g == nil || !g.PeakRateEnabled {
+		return false
+	}
+	if g.EffectivePeakSchedule() == PeakScheduleDeepSeekOfficial {
+		return isDeepSeekOfficialPeakAt(now)
+	}
+	if g.PeakStart == "" || g.PeakEnd == "" {
+		return false
 	}
 	start, ok1 := parseMinutes(g.PeakStart)
 	end, ok2 := parseMinutes(g.PeakEnd)
 	if !ok1 || !ok2 || start >= end {
-		return 1.0
+		return false
 	}
 	t := now.In(timezone.Location())
 	cur := t.Hour()*60 + t.Minute()
-	if cur >= start && cur < end {
-		return g.PeakRateMultiplier
+	return cur >= start && cur < end
+}
+
+// peakRateFor 返回高峰时段对某用户生效的 token 倍率（绝对值，不再与平时倍率相乘）。优先级：
+//  1. 用户专属高峰倍率；
+//  2. 用户专属倍率 × (分组高峰倍率 / 分组费率倍数)——按分组的峰谷比例推算；
+//     分组费率倍数为 0 时比例无定义，退回分组高峰倍率；
+//  3. 分组高峰倍率（PeakRateMultiplier）。
+func (g *Group) peakRateFor(o UserGroupRateOverride) float64 {
+	if o.PeakRate != nil {
+		return *o.PeakRate
 	}
-	return 1.0
+	if o.Rate != nil && g.RateMultiplier > 0 {
+		return *o.Rate * g.PeakRateMultiplier / g.RateMultiplier
+	}
+	return g.PeakRateMultiplier
+}
+
+// TokenRatesAt 返回分组在时刻 now 对某用户生效的 token 计费倍率：
+//   - base：平时倍率 = 用户专属倍率 ?? 分组费率倍数；图片/视频按次倍率以它为基准，不受高峰影响；
+//   - effective：处于高峰时段时为 peakRateFor(o)，否则等于 base。
+func (g *Group) TokenRatesAt(o UserGroupRateOverride, now time.Time) (base, effective float64) {
+	if g == nil {
+		return 1.0, 1.0
+	}
+	base = g.RateMultiplier
+	if o.Rate != nil {
+		base = *o.Rate
+	}
+	if !g.IsPeakAt(now) {
+		return base, base
+	}
+	return base, g.peakRateFor(o)
+}
+
+// PeakTokenRates 返回"处于高峰时"对某用户生效的平时倍率与高峰倍率，不依赖当前时刻，供展示/协议输出使用。
+func (g *Group) PeakTokenRates(o UserGroupRateOverride) (base, peak float64) {
+	if g == nil {
+		return 1.0, 1.0
+	}
+	base = g.RateMultiplier
+	if o.Rate != nil {
+		base = *o.Rate
+	}
+	return base, g.peakRateFor(o)
 }
 
 // ValidatePeakRateConfig 是高峰倍率配置的唯一校验来源，供 handler 与 service 层共用。
-// enabled=true 时仅允许订阅类型分组；并要求 start/end 合法且 end>start（不支持跨天），multiplier>=0。
-// multiplier=0 是允许的，表示高峰 token 请求按 0 倍计费，可用于折扣/免费策略。
-// enabled=false 时放行（不关心类型）。subscriptionType 为空按 standard 处理。
-func ValidatePeakRateConfig(subscriptionType string, enabled bool, start, end string, multiplier float64) error {
+// enabled=true 时：schedule 必须合法；custom 方案要求 start/end 合法且 end>start（不支持跨天）；
+// peakRate 为高峰时段的实际倍率（绝对值），须 >=0 且有限。peakRate=0 表示高峰 token 请求免费。
+// enabled=false 时放行（由 NormalizePeakRateConfig 兜底清洗）。余额与订阅分组均可启用。
+func ValidatePeakRateConfig(enabled bool, schedule, start, end string, peakRate float64) error {
 	if !enabled {
 		return nil
 	}
-	if subscriptionType != SubscriptionTypeSubscription {
-		return errors.New("高峰时段倍率仅支持订阅类型分组")
+	if !IsValidPeakSchedule(schedule) {
+		return fmt.Errorf("peak_schedule 取值非法：%q（可选 custom / deepseek_official）", schedule)
+	}
+	if math.IsNaN(peakRate) || math.IsInf(peakRate, 0) || peakRate < 0 {
+		return errors.New("peak_rate_multiplier 不能为负")
+	}
+	if schedule == PeakScheduleDeepSeekOfficial {
+		return nil
 	}
 	if start == "" || end == "" {
-		return errors.New("peak_rate_enabled 为 true 时 peak_start 与 peak_end 必填")
+		return errors.New("自定义高峰时段需要填写 peak_start 与 peak_end")
 	}
 	st, okStart := parseMinutes(start)
 	if !okStart {
@@ -343,49 +427,47 @@ func ValidatePeakRateConfig(subscriptionType string, enabled bool, start, end st
 	if st >= en {
 		return errors.New("peak_end 必须大于 peak_start（不支持跨天区间，如 22:00-02:00）")
 	}
-	if multiplier < 0 {
-		return errors.New("peak_rate_multiplier 不能为负")
-	}
 	return nil
 }
 
 // NormalizePeakRateConfig 归一化最终落库的高峰配置，CreateGroup 与 UpdateGroup 两条写路径共用（唯一收口）：
-//   - 非订阅类型分组不携带任何高峰配置，一律清空（enabled=false、窗口置空、倍率归 1.0）；
-//   - 订阅分组关闭高峰时保留已配置的合法窗口（便于临时停用后再启用），
-//     但清掉无法解析的脏字符串与负倍率，避免脏数据入库。
+//   - schedule 空串归一为 custom；关闭高峰时未知方案也归一为 custom（启用时留给校验拒绝）；
+//   - 关闭高峰时保留已配置的合法窗口与倍率（便于临时停用后再启用），
+//     但清掉无法解析的时间串，非法倍率回退为平时倍率 baseRate，避免脏数据入库。
 //
-// 与 ValidatePeakRateConfig 的分工：enabled=true 时校验已保证各字段合法，本函数为无操作；
-// enabled=false 时校验放行，由本函数兜底清洗。调用顺序为先归一化、后校验，
-// 使"订阅转标准"这类更新能静默清空高峰配置而不是被校验拒绝。
-func NormalizePeakRateConfig(subscriptionType string, enabled bool, start, end string, multiplier float64) (bool, string, string, float64) {
-	if subscriptionType != SubscriptionTypeSubscription {
-		return false, "", "", 1.0
+// 调用顺序为先归一化、后校验。
+func NormalizePeakRateConfig(enabled bool, schedule, start, end string, peakRate, baseRate float64) (bool, string, string, string, float64) {
+	if schedule == "" {
+		schedule = PeakScheduleCustom
 	}
 	if !enabled {
+		if !IsValidPeakSchedule(schedule) {
+			schedule = PeakScheduleCustom
+		}
 		if _, ok := parseMinutes(start); !ok {
 			start = ""
 		}
 		if _, ok := parseMinutes(end); !ok {
 			end = ""
 		}
-		if multiplier < 0 {
-			multiplier = 1.0
+		if math.IsNaN(peakRate) || math.IsInf(peakRate, 0) || peakRate < 0 {
+			peakRate = baseRate
 		}
 	}
-	return enabled, start, end, multiplier
+	return enabled, schedule, start, end, peakRate
 }
 
-// computePeakAwareMultipliers 把"基础 token 倍率 base"（已含系统/分组/用户级倍率，但不含高峰）
-// 拆分为最终 token 倍率与图片按次倍率：图片按次倍率基于 base 现算、不受高峰影响；token 倍率在 base 上叠加高峰因子。
-// gateway_service.recordUsageCore 与 openai_gateway_service.RecordUsage 共用此函数，
-// 锁死"高峰因子只乘入 token 倍率、图片按次倍率不受影响"这一叠加顺序——任何调换都会被 group_peak_rate_test 覆盖。
-func computePeakAwareMultipliers(apiKey *APIKey, base float64, now time.Time) (text, image float64) {
+// computePeakAwareMultipliers 计算最终 token 倍率与图片按次倍率。
+// base 为平时倍率（用户专属 ?? 分组默认 ?? 系统默认，不含高峰），override 为用户在 apiKey 分组上的专属覆盖。
+// 图片按次倍率基于 base 现算、不受高峰影响；token 倍率在高峰时段替换为 Group.peakRateFor(override)。
+// gateway_service.recordUsageCore、openai_gateway_service.RecordUsage 与在途预扣共用此函数，
+// 锁死"高峰只作用于 token 倍率、图片按次倍率不受影响"——任何调换都会被 group_peak_rate_test 覆盖。
+func computePeakAwareMultipliers(apiKey *APIKey, override UserGroupRateOverride, base float64, now time.Time) (text, image float64) {
 	image = resolveImageRateMultiplier(apiKey, base)
-	peak := 1.0
-	if apiKey != nil && apiKey.Group != nil {
-		peak = apiKey.Group.PeakMultiplierAt(now)
+	text = base
+	if apiKey != nil && apiKey.Group != nil && apiKey.Group.IsPeakAt(now) {
+		text = apiKey.Group.peakRateFor(override)
 	}
-	text = base * peak
 	return
 }
 

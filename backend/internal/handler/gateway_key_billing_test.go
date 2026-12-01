@@ -25,6 +25,7 @@ type keyBillingUserGroupRateRepo struct {
 	lookupCalls int
 }
 
+// GetByUserAndGroup 只实现基础读取（不实现 UserGroupRateOverrideReader），覆盖 resolver 的降级路径。
 func (r *keyBillingUserGroupRateRepo) GetByUserAndGroup(_ context.Context, userID, groupID int64) (*float64, error) {
 	r.gotUserID = userID
 	r.gotGroupID = groupID
@@ -142,17 +143,18 @@ func TestBuildKeyBillingInfoAppliesPeakMultiplier(t *testing.T) {
 		Group: &service.Group{
 			ID:                 groupID,
 			RateMultiplier:     1.2,
-			SubscriptionType:   service.SubscriptionTypeSubscription,
+			SubscriptionType:   service.SubscriptionTypeStandard, // 余额分组同样支持高峰
 			PeakRateEnabled:    true,
 			PeakStart:          "09:00",
 			PeakEnd:            "18:00",
-			PeakRateMultiplier: 1.5,
+			PeakRateMultiplier: 1.8, // 高峰实际倍率（绝对值），即平时 1.2 的 1.5 倍
 		},
 	}
 	now := time.Date(2026, time.July, 12, 10, 0, 0, 0, timezone.Location())
 	userRate := 0.8
 
-	got := buildKeyBillingInfo(apiKey, userRate, now)
+	// 用户专属 0.8、无专属高峰：高峰按分组比例推算为 0.8×1.8/1.2=1.2，协议输出因子 1.5。
+	got := buildKeyBillingInfo(apiKey, service.UserGroupRateOverride{Rate: &userRate}, now)
 
 	require.Equal(t, 1.2, got.GroupRateMultiplier)
 	require.NotNil(t, got.UserRateMultiplier)
@@ -163,10 +165,12 @@ func TestBuildKeyBillingInfoAppliesPeakMultiplier(t *testing.T) {
 	require.Equal(t, "09:00", *got.PeakStart)
 	require.NotNil(t, got.PeakEnd)
 	require.Equal(t, "18:00", *got.PeakEnd)
+	require.NotNil(t, got.PeakSchedule)
+	require.Equal(t, service.PeakScheduleCustom, *got.PeakSchedule)
 	require.NotNil(t, got.PeakRateMultiplier)
-	require.Equal(t, 1.5, *got.PeakRateMultiplier)
+	require.InDelta(t, 1.5, *got.PeakRateMultiplier, 1e-12)
 	require.NotNil(t, got.AppliedPeakMultiplier)
-	require.Equal(t, 1.5, *got.AppliedPeakMultiplier)
+	require.InDelta(t, 1.5, *got.AppliedPeakMultiplier, 1e-12)
 	require.InDelta(t, 1.2, got.EffectiveRateMultiplier, 1e-12)
 	require.NotNil(t, got.Timezone)
 	require.Equal(t, timezone.Location().String(), *got.Timezone)
@@ -194,6 +198,7 @@ func TestKeyBillingInfoJSONKeepsZeroPeakMultiplierWhenEnabled(t *testing.T) {
 		GroupID: &groupID,
 		Group: &service.Group{
 			ID:                 groupID,
+			RateMultiplier:     1,
 			SubscriptionType:   service.SubscriptionTypeSubscription,
 			PeakRateEnabled:    true,
 			PeakStart:          "00:00",
@@ -202,7 +207,7 @@ func TestKeyBillingInfoJSONKeepsZeroPeakMultiplierWhenEnabled(t *testing.T) {
 		},
 	}
 	now := time.Date(2026, time.July, 12, 12, 0, 0, 0, timezone.Location())
-	encoded, err := json.Marshal(buildKeyBillingInfo(apiKey, apiKey.Group.RateMultiplier, now))
+	encoded, err := json.Marshal(buildKeyBillingInfo(apiKey, service.UserGroupRateOverride{}, now))
 	require.NoError(t, err)
 
 	var fields map[string]json.RawMessage

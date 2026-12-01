@@ -2,22 +2,39 @@ package service
 
 import "context"
 
-// UserGroupRateEntry 分组下用户专属倍率/RPM 条目。
-// RateMultiplier 与 RPMOverride 均为指针以支持"未设置"语义（NULL）。
-type UserGroupRateEntry struct {
-	UserID         int64    `json:"user_id"`
-	UserName       string   `json:"user_name"`
-	UserEmail      string   `json:"user_email"`
-	UserNotes      string   `json:"user_notes"`
-	UserStatus     string   `json:"user_status"`
-	RateMultiplier *float64 `json:"rate_multiplier,omitempty"`
-	RPMOverride    *int     `json:"rpm_override,omitempty"`
+// UserGroupRateOverride 用户在某分组的专属倍率覆盖；nil 字段表示未设置（沿用分组配置）。
+// PeakRate 为高峰时段的专属实际倍率（绝对值）；未设置时高峰倍率按分组峰谷比例由 Rate 推算，
+// 见 Group.TokenRatesAt。落库时 PeakRate 依附于 Rate：清空 Rate 会同时清空 PeakRate。
+type UserGroupRateOverride struct {
+	Rate     *float64
+	PeakRate *float64
 }
 
-// GroupRateMultiplierInput 批量设置分组倍率的输入条目
+// UserGroupRateEntry 分组下用户专属倍率/RPM 条目。
+// RateMultiplier、PeakRateMultiplier 与 RPMOverride 均为指针以支持"未设置"语义（NULL）。
+type UserGroupRateEntry struct {
+	UserID             int64    `json:"user_id"`
+	UserName           string   `json:"user_name"`
+	UserEmail          string   `json:"user_email"`
+	UserNotes          string   `json:"user_notes"`
+	UserStatus         string   `json:"user_status"`
+	RateMultiplier     *float64 `json:"rate_multiplier,omitempty"`
+	PeakRateMultiplier *float64 `json:"peak_rate_multiplier,omitempty"`
+	RPMOverride        *int     `json:"rpm_override,omitempty"`
+}
+
+// GroupRateMultiplierInput 批量设置分组倍率的输入条目。
+// PeakRateMultiplier 为可选的专属高峰倍率（nil = 未设置，按分组峰谷比例推算）。
 type GroupRateMultiplierInput struct {
-	UserID         int64   `json:"user_id"`
-	RateMultiplier float64 `json:"rate_multiplier"`
+	UserID             int64    `json:"user_id"`
+	RateMultiplier     float64  `json:"rate_multiplier"`
+	PeakRateMultiplier *float64 `json:"peak_rate_multiplier,omitempty"`
+}
+
+// UserGroupRateOverrideReader 可选能力：一次读出用户在分组的专属倍率与专属高峰倍率。
+// 未实现时 resolver 退回 GetByUserAndGroup（仅平时倍率，无专属高峰倍率）。
+type UserGroupRateOverrideReader interface {
+	GetOverrideByUserAndGroup(ctx context.Context, userID, groupID int64) (UserGroupRateOverride, error)
 }
 
 // GroupRPMOverrideInput 批量设置分组 RPM override 的输入条目。

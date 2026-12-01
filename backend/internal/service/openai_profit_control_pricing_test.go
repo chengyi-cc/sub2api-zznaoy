@@ -88,13 +88,14 @@ func TestProfitControl_PricingAtFixesDownstreamPeakFactor(t *testing.T) {
 	outsideWindow := time.Date(2026, time.January, 15, 10, 30, 0, 0, timezone.Location())
 	group.PeakStart = "08:00"
 	group.PeakEnd = "09:00"
-	require.Equal(t, 1.0, group.PeakMultiplierAt(outsideWindow), "构造前提：对照时刻不在窗口内")
-	require.Equal(t, 3.0, group.PeakMultiplierAt(pricingAt), "构造前提：pricingAt 在窗口内")
+	require.Equal(t, 1.0, group.RateMultiplier, "构造前提：平时倍率 1.0")
+	require.False(t, group.IsPeakAt(outsideWindow), "构造前提：对照时刻不在窗口内")
+	require.True(t, group.IsPeakAt(pricingAt), "构造前提：pricingAt 在窗口内")
 
 	ctx := context.WithValue(profitControlTestCtx(group), openAIPricingAtCtxKey{}, pricingAt)
 	gate := svc.resolveOpenAIProfitControlGate(ctx, &groupID)
 	require.NotNil(t, gate)
-	require.InDelta(t, 3.0, gate.threshold, 1e-9, "阈值必须用 pricingAt 时刻的高峰因子（1.0×3.0×(1-0)）")
+	require.InDelta(t, 3.0, gate.threshold, 1e-9, "阈值必须用 pricingAt 时刻的高峰倍率（3.0×(1-0)）")
 	require.Equal(t, pricingAt, gate.pricingAt)
 }
 

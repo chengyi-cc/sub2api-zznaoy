@@ -1212,7 +1212,8 @@ func TestAdminService_UpdateGroup_PeakRateValidation(t *testing.T) {
 	}
 }
 
-func TestAdminService_UpdateGroup_ClearsPeakRateWhenChangingToStandard(t *testing.T) {
+// 余额（standard）分组也支持高峰倍率：订阅转余额时保留高峰配置。
+func TestAdminService_UpdateGroup_KeepsPeakRateWhenChangingToStandard(t *testing.T) {
 	existingGroup := &Group{
 		ID:                 1,
 		Name:               "existing-group",
@@ -1234,10 +1235,57 @@ func TestAdminService_UpdateGroup_ClearsPeakRateWhenChangingToStandard(t *testin
 	require.NotNil(t, group)
 	require.NotNil(t, repo.updated)
 	require.Equal(t, SubscriptionTypeStandard, repo.updated.SubscriptionType)
-	require.False(t, repo.updated.PeakRateEnabled)
-	require.Equal(t, "", repo.updated.PeakStart)
-	require.Equal(t, "", repo.updated.PeakEnd)
-	require.Equal(t, 1.0, repo.updated.PeakRateMultiplier)
+	require.True(t, repo.updated.PeakRateEnabled)
+	require.Equal(t, PeakScheduleCustom, repo.updated.PeakSchedule)
+	require.Equal(t, "14:00", repo.updated.PeakStart)
+	require.Equal(t, "18:00", repo.updated.PeakEnd)
+	require.Equal(t, 3.0, repo.updated.PeakRateMultiplier)
+}
+
+// 余额分组可直接创建 DeepSeek 官方时段的高峰倍率（客户场景：平时 0.06、高峰 0.12）；未填高峰倍率时取平时倍率。
+func TestAdminService_CreateGroup_StandardGroupDeepSeekOfficialPeak(t *testing.T) {
+	repo := &groupRepoStubForAdmin{}
+	svc := &adminServiceImpl{groupRepo: repo}
+	peak := 0.12
+
+	_, err := svc.CreateGroup(context.Background(), &CreateGroupInput{
+		Name:               "deepseek",
+		Platform:           PlatformAnthropic,
+		RateMultiplier:     0.06,
+		SubscriptionType:   SubscriptionTypeStandard,
+		PeakRateEnabled:    true,
+		PeakSchedule:       PeakScheduleDeepSeekOfficial,
+		PeakRateMultiplier: &peak,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, repo.created)
+	require.True(t, repo.created.PeakRateEnabled)
+	require.Equal(t, PeakScheduleDeepSeekOfficial, repo.created.PeakSchedule)
+	require.Equal(t, 0.12, repo.created.PeakRateMultiplier)
+
+	repo = &groupRepoStubForAdmin{}
+	svc = &adminServiceImpl{groupRepo: repo}
+	_, err = svc.CreateGroup(context.Background(), &CreateGroupInput{
+		Name:             "no-peak-value",
+		Platform:         PlatformAnthropic,
+		RateMultiplier:   0.06,
+		SubscriptionType: SubscriptionTypeStandard,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, repo.created)
+	require.False(t, repo.created.PeakRateEnabled)
+	require.Equal(t, PeakScheduleCustom, repo.created.PeakSchedule)
+	require.Equal(t, 0.06, repo.created.PeakRateMultiplier, "未填高峰倍率时取平时倍率")
+
+	_, err = svc.CreateGroup(context.Background(), &CreateGroupInput{
+		Name:             "bad-schedule",
+		Platform:         PlatformAnthropic,
+		RateMultiplier:   0.06,
+		SubscriptionType: SubscriptionTypeStandard,
+		PeakRateEnabled:  true,
+		PeakSchedule:     "lunar",
+	})
+	require.Error(t, err)
 }
 
 func TestAdminService_CreateGroup_NormalizesMessagesDispatchModelConfig(t *testing.T) {

@@ -21,14 +21,18 @@
           </p>
           <p>
             {{
-              data.peak_rate_enabled
-                ? t('admin.accounts.upstreamBilling.peakRate', {
-                    start: data.peak_start,
-                    end: data.peak_end,
-                    value: data.peak_rate_multiplier,
-                    timezone: data.timezone
-                  })
-                : t('admin.accounts.upstreamBilling.noPeakRate')
+              !data.peak_rate_enabled
+                ? t('admin.accounts.upstreamBilling.noPeakRate')
+                : data.peak_schedule === 'deepseek_official'
+                  ? t('admin.accounts.upstreamBilling.peakRateDeepSeekOfficial', {
+                      value: data.peak_rate_multiplier
+                    })
+                  : t('admin.accounts.upstreamBilling.peakRate', {
+                      start: data.peak_start,
+                      end: data.peak_end,
+                      value: data.peak_rate_multiplier,
+                      timezone: data.timezone
+                    })
             }}
           </p>
           <p>{{ t('admin.accounts.upstreamBilling.effectiveRate', { value: currentEffectiveRate ?? '-' }) }}</p>
@@ -92,6 +96,7 @@ import { useI18n } from 'vue-i18n'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatMultiplier } from '@/utils/formatters'
+import { isDeepSeekOfficialPeakAt } from '@/utils/peak-rate'
 import type { Account, UpstreamBillingProbeSnapshot } from '@/types'
 
 const props = withDefaults(defineProps<{
@@ -169,6 +174,13 @@ const currentEffectiveRate = computed(() => {
   if (typeof base !== 'number' || !Number.isFinite(base) || base < 0) return null
   if (typeof billing.peak_rate_enabled !== 'boolean') return null
   if (!billing.peak_rate_enabled) return base
+  // peak_schedule=deepseek_official：上游跟随 DeepSeek 官方峰谷时段，不带 peak_start/peak_end。
+  if (billing.peak_schedule === 'deepseek_official') {
+    const factor = billing.peak_rate_multiplier
+    if (typeof factor !== 'number' || !Number.isFinite(factor) || factor < 0) return null
+    const official = isDeepSeekOfficialPeakAt(props.now) ? base * factor : base
+    return Number.isFinite(official) ? official : null
+  }
   const start = parseMinute(billing.peak_start)
   const end = parseMinute(billing.peak_end)
   const minute = minuteInTimeZone(props.now, billing.timezone)
