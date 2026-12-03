@@ -159,6 +159,7 @@ func TestGrokWSBridgeContentPolicy403MarksViolationFee(t *testing.T) {
 	_, err := svc.proxyOpenAIWSHTTPBridgeTurn(
 		context.Background(), c, account, "access-token", payload, len(payload),
 		"grok-4.5", "", "", "", "cache-id", 1,
+		nil,
 		func([]byte) error { return nil },
 	)
 
