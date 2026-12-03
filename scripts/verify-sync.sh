@@ -39,6 +39,15 @@ declare -a BACKEND_KNOWN=(
   # （x509: certificate signed by unknown authority）。纯环境问题。
   'TestJA3Fingerprint'
   'TestAllProfiles'
+
+  # internal/reauthruntime 依赖 POSIX 可执行位，Windows 上确定性失败。纯环境问题。
+  'TestExtractPreservesExecutableAndRejectsDuplicate'
+  'TestStopCancelsPreparationAndCannotRestart'
+
+  # internal/repository 对目录 fsync，Windows 报 "sync ...\secrets: Access is denied"。纯环境问题。
+  'TestCredentialEncryptionConcurrentInitialization'
+  'TestCredentialEncryptionConfiguredServerKeyAndMixedCiphertexts'
+  'TestCredentialEncryptionPersistsWithoutChangingSharedKey'
 )
 
 # 前端（vitest fullName 全串精确匹配）
@@ -136,6 +145,17 @@ run_go_suite() {
         new_failures=1
       fi
     done <<< "$failed_tests"
+  fi
+
+  # 测试文件编译失败的包：整包测试一条都没跑，无论别处是否有测试级失败都必须报出来。
+  # （曾经的漏报：别的包有测试级失败时，下面的分支被跳过，service 包整包没编译也显示通过。）
+  local broken_pkgs
+  broken_pkgs="$(printf '%s\n' "$out" | awk '/^FAIL[ \t]+github.*\[(build|setup) failed\]/ {print $2}' | sort -u)"
+  if [ -n "$broken_pkgs" ]; then
+    while IFS= read -r p; do
+      [ -n "$p" ] && bad "[$label] 测试编译失败（整包未运行）：$p"
+    done <<< "$broken_pkgs"
+    new_failures=1
   fi
 
   # 包级失败但没有测试级失败 → 编译错误或 AV 二次拦截，必须报出来

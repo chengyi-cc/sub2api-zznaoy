@@ -75,7 +75,7 @@ func TestRedeemGiftPostgres(t *testing.T) {
 	}
 	repo := NewRedeemCodeRepository(client)
 	users := NewUserRepository(client, db)
-	adminSvc := service.NewAdminService(nil, users, nil, nil, nil, nil, repo, nil, nil, nil, nil, nil, nil, client, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	adminSvc := service.NewAdminService(nil, users, nil, nil, nil, nil, repo, nil, nil, nil, nil, nil, nil, client, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	expiry := time.Now().UTC().Add(time.Hour)
 	codes, err := adminSvc.GenerateRedeemCodes(ctx, &service.GenerateRedeemCodesInput{
 		Count: 2, Type: service.RedeemTypeBalance, Value: 10, IncludeGift: true, ExpiresAt: &expiry, OperationKey: "gift-postgres-generation",
