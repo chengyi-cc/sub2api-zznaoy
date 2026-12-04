@@ -33,7 +33,7 @@ const theme = (wrapper: ReturnType<typeof mountHome>) => wrapper.get('[data-home
 const linksTo = (wrapper: ReturnType<typeof mountHome>, to: string) =>
   wrapper.findAllComponents(RouterLinkStub).filter(link => link.props('to') === to)
 
-describe('flow-diagram homepage', () => {
+describe('designed homepage', () => {
   beforeEach(() => {
     localStorage.clear()
     sessionStorage.clear()
@@ -55,7 +55,7 @@ describe('flow-diagram homepage', () => {
   it('renders the light theme by default and switches using the existing saved theme', async () => {
     const wrapper = mountHome()
     expect(theme(wrapper)).toBe('light')
-    expect(wrapper.get('h1').text()).toBe('一把密钥，通行所有模型')
+    expect(wrapper.get('h1').text()).toBe('一把密钥，通行所有模型。')
     await wrapper.get('[data-testid="home-theme-toggle"]').trigger('click')
     expect(theme(wrapper)).toBe('dark')
     expect(wrapper.get('.designed-home').classes()).toContain('dh-dark')
@@ -117,7 +117,7 @@ describe('flow-diagram homepage', () => {
     const wrapper = mountHome()
     const primary = wrapper.findAllComponents(RouterLinkStub).find(link => link.attributes('data-testid') === 'home-primary-action')
     expect(primary?.props('to')).toBe('/register')
-    expect(primary?.text()).toContain('注册账号')
+    expect(primary?.text()).toContain('免费注册')
     expect(wrapper.get('[data-testid="home-signin-action"]').text()).toBe('登录控制台')
     expect(wrapper.get('[data-testid="home-header-login"]').text()).toBe('登录')
     expect(wrapper.get('[data-testid="home-header-login"]').classes()).not.toContain('dh-account-primary')
@@ -165,32 +165,47 @@ describe('flow-diagram homepage', () => {
   it('uses meaningful product copy when the configured subtitle only repeats the brand', () => {
     appStore.cachedPublicSettings.site_subtitle = ' Our platform '
     const wrapper = mountHome()
-    expect(wrapper.get('.dh-lead').text()).toContain('用同一个接口地址调用')
+    expect(wrapper.get('.dh-lead').text()).toContain('同一个接口地址')
+    expect(wrapper.get('.dh-lead code').text()).toBe('base_url')
   })
 
-  it('shows the configured API host at the centre of the diagram', () => {
+  it('uses the configured API origin in the header and code samples', async () => {
     appStore.cachedPublicSettings.api_base_url = 'https://api.example.com/v1'
     const wrapper = mountHome()
-    expect(wrapper.get('.dh-hub-host').text()).toBe('api.example.com')
-    expect(wrapper.get('.dh-cf-hub strong').text()).toBe('api.example.com')
+    expect(wrapper.get('.dh-term-host').text()).toBe('api.example.com')
+    expect(wrapper.get('.dh-term-body').text()).toContain('ANTHROPIC_BASE_URL="https://api.example.com"')
+    await wrapper.findAll('.dh-tab')[1].trigger('click')
+    const codex = wrapper.get('.dh-term-body').text()
+    expect(codex).toContain('base_url = "https://api.example.com/v1"')
+    expect(codex).toContain('model_providers.ourplatform')
+    expect(wrapper.findAll('.dh-tab')[1].attributes('aria-selected')).toBe('true')
+    expect(wrapper.findAll('.dh-ln-hl')).toHaveLength(1)
   })
 
   it.each(['', 'not a url'])('falls back to the current host when the API address is %j', apiBaseUrl => {
     appStore.cachedPublicSettings.api_base_url = apiBaseUrl
     const wrapper = mountHome()
-    expect(wrapper.get('.dh-hub-host').text()).toBe(window.location.host)
+    expect(wrapper.get('.dh-term-host').text()).toBe(window.location.host)
   })
 
-  it('draws every tool and model with a link into the gateway', () => {
+  it('lists only the overseas model families in the model strip', () => {
+    const wrapper = mountHome()
+    const models = wrapper.findAll('.dh-models [data-model]').map(model => model.attributes('data-model'))
+    expect(models).toEqual(['claude', 'openai', 'gemini', 'xai'])
+    expect(wrapper.get('.dh-models').text()).not.toMatch(/DeepSeek|千问|Kimi|GLM/)
+    expect(linksTo(wrapper, '/model-plaza').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('draws the routing diagram and shows the failover state when motion is reduced', () => {
     const wrapper = mountHome()
     const flow = wrapper.get('[data-testid="home-flow"]')
-    const models = flow.findAll('[data-model]')
-    expect(models.map(model => model.attributes('data-model'))).toEqual(['claude', 'openai', 'gemini', 'xai', 'deepseek', 'qwen', 'moonshot', 'more'])
-    expect(models.at(-1)?.text()).toContain('更多模型')
-    expect(flow.text()).toContain('你的应用 / SDK')
-    expect(flow.findAll('.dh-line')).toHaveLength(4 + 8)
-    expect(flow.findAll('.dh-streak')).toHaveLength(4 + 8)
-    expect(flow.findAll('[data-model] svg path').length).toBeGreaterThanOrEqual(7)
+    expect(flow.findAll('.dh-f-tool')).toHaveLength(4)
+    expect(flow.findAll('.dh-f-line')).toHaveLength(4 + 3)
+    const upstreams = flow.findAll('[data-testid="home-flow-upstream"]')
+    expect(upstreams).toHaveLength(3)
+    expect(upstreams[0].classes()).toContain('dh-limited')
+    expect(upstreams[1].classes()).toContain('dh-on')
+    expect(upstreams[1].text()).toContain('使用中')
   })
 
   it('does not expose the model plaza link when it requires authentication', () => {
