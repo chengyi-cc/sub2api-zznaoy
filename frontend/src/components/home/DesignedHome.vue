@@ -118,16 +118,21 @@
           </div>
 
           <div class="dh-models dh-rise" style="--i: 5">
-            <span class="dh-models-label">{{ t('home.designed.modelsLabel') }}</span>
-            <ul>
-              <li v-for="model in HOME_MODELS" :key="model.icon" :data-model="model.icon" :style="model.brand ? { '--dh-brand': model.brand } : undefined">
-                <svg viewBox="0 0 24 24" fill-rule="evenodd" aria-hidden="true"><path v-for="(p, j) in model.paths" :key="j" :d="p" /></svg>
-                {{ model.label }}
-              </li>
-              <li v-if="showModelPlazaEntry" class="dh-models-more">
-                <RouterLink to="/model-plaza">{{ t('home.designed.allModels') }} →</RouterLink>
-              </li>
-            </ul>
+            <div class="dh-models-group">
+              <span class="dh-models-label">{{ t('home.designed.modelsLabel') }}</span>
+              <ul>
+                <li v-for="model in HOME_MODELS" :key="model.icon" :data-model="model.icon" :style="model.brand ? { '--dh-brand': model.brand } : undefined">
+                  <svg viewBox="0 0 24 24" fill-rule="evenodd" aria-hidden="true"><path v-for="(p, j) in model.paths" :key="j" :d="p" /></svg>
+                  {{ model.label }}
+                </li>
+              </ul>
+            </div>
+            <div class="dh-models-group dh-clients">
+              <span class="dh-models-label">{{ t('home.designed.clientsLabel') }}</span>
+              <ul>
+                <li v-for="client in clients" :key="client" data-client>{{ client }}</li>
+              </ul>
+            </div>
           </div>
         </div>
       </section>
@@ -136,7 +141,6 @@
       <section ref="howSection" class="dh-how" :class="{ 'dh-in': howInView }" aria-labelledby="dh-how-title">
         <div class="dh-wrap dh-how-grid">
           <div class="dh-reveal">
-            <p class="dh-sec-no"><b>01</b><i></i>{{ t('home.designed.how.label') }}</p>
             <h2 id="dh-how-title"><span>{{ t('home.designed.how.titleLead') }}</span><em>{{ t('home.designed.how.titleAccent') }}</em></h2>
             <p class="dh-how-lead">{{ t('home.designed.how.lead') }}</p>
             <ul class="dh-checks">
@@ -264,6 +268,7 @@ const samples = computed(() => buildCodeSamples({
 }))
 const sampleIndex = ref(0)
 const currentSample = computed(() => samples.value[sampleIndex.value])
+const clients = computed(() => ['Claude Code', 'Codex', 'Gemini CLI', t('home.designed.openaiCompatible')])
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&

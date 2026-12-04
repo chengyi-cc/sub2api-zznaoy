@@ -188,12 +188,13 @@ describe('designed homepage', () => {
     expect(wrapper.get('.dh-term-host').text()).toBe(window.location.host)
   })
 
-  it('lists only the overseas model families in the model strip', () => {
+  it('lists overseas models and supported clients in the strip', () => {
     const wrapper = mountHome()
     const models = wrapper.findAll('.dh-models [data-model]').map(model => model.attributes('data-model'))
     expect(models).toEqual(['claude', 'openai', 'gemini', 'xai'])
     expect(wrapper.get('.dh-models').text()).not.toMatch(/DeepSeek|千问|Kimi|GLM/)
-    expect(linksTo(wrapper, '/model-plaza').length).toBeGreaterThanOrEqual(2)
+    expect(wrapper.find('.dh-models a').exists()).toBe(false)
+    expect(wrapper.findAll('.dh-clients [data-client]').map(c => c.text())).toEqual(['Claude Code', 'Codex', 'Gemini CLI', 'OpenAI 兼容客户端'])
   })
 
   it('draws the routing diagram and shows the failover state when motion is reduced', () => {

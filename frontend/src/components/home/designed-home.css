@@ -156,15 +156,18 @@
 @keyframes dh-ln-in { to { opacity: 1; transform: none; } }
 @keyframes dh-blink { 50% { opacity: 0; } }
 
-/* 模型条 */
-.designed-home .dh-models { display: flex; align-items: center; gap: clamp(20px, 3vw, 44px); padding: 22px 0 28px; border-top: 1px solid var(--dh-line); }
+/* 模型条：左侧已接入模型，右侧已支持客户端 */
+.designed-home .dh-models { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 48px; padding: 22px 0 28px; border-top: 1px solid var(--dh-line); }
+.designed-home .dh-models-group { display: flex; align-items: center; gap: clamp(20px, 3vw, 44px); }
 .designed-home .dh-models-label { flex: none; font-size: 13px; color: var(--dh-ink-3); }
 .designed-home .dh-models ul { display: flex; flex-wrap: wrap; align-items: center; gap: 12px clamp(20px, 2.6vw, 40px); }
 .designed-home .dh-models li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--dh-ink-3); transition: color 0.2s; }
 .designed-home .dh-models li svg { width: 17px; height: 17px; fill: currentColor; opacity: 0.8; transition: fill 0.2s, opacity 0.2s; }
 .designed-home .dh-models li:hover { color: var(--dh-ink); }
 .designed-home .dh-models li:hover svg { fill: var(--dh-brand, var(--dh-ink)); opacity: 1; }
-.designed-home .dh-models-more a { border-bottom: 1px solid var(--dh-line-strong); }
+.designed-home .dh-clients { gap: 20px; }
+.designed-home .dh-clients ul { gap: 12px 0; }
+.designed-home .dh-clients li + li::before { content: "·"; margin: 0 12px; color: var(--dh-line-strong); }
 
 /* 首屏入场 */
 .designed-home .dh-rise { opacity: 0; transform: translateY(14px); animation: dh-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; animation-delay: calc(var(--i, 0) * 90ms + 80ms); }
@@ -173,10 +176,7 @@
 /* ---------- 第二屏：工作方式 ---------- */
 .designed-home .dh-how { padding-block: clamp(96px, 15vh, 168px); }
 .designed-home .dh-how-grid { display: grid; grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr); gap: clamp(48px, 6vw, 104px); align-items: center; }
-.designed-home .dh-sec-no { display: flex; align-items: center; gap: 14px; font-size: 14px; color: var(--dh-ink-3); }
-.designed-home .dh-sec-no b { font-family: var(--dh-font-mono); font-weight: 600; color: var(--dh-amber); }
-.designed-home .dh-sec-no i { width: 32px; height: 1px; background: var(--dh-line-strong); }
-.designed-home h2 { margin-top: 22px; font-family: var(--dh-font-display); font-weight: 300; font-size: clamp(32px, 3.2vw, 56px); line-height: 1.22; letter-spacing: -0.02em; }
+.designed-home h2 { font-family: var(--dh-font-display); font-weight: 300; font-size: clamp(32px, 3.2vw, 56px); line-height: 1.22; letter-spacing: -0.02em; }
 .designed-home h2 > span, .designed-home h2 > em { display: block; }
 .designed-home h2 > em { font-style: normal; color: var(--dh-accent); }
 .designed-home .dh-how-lead { margin-top: 26px; max-width: 30em; font-size: 17px; line-height: 1.9; color: var(--dh-ink-2); }
@@ -265,7 +265,10 @@
   .designed-home .dh-term-body { min-height: 0; overflow-x: auto; font-size: 12.5px; }
   .designed-home .dh-ln { padding: 0 18px; }
   .designed-home .dh-ln-tag { display: none; }
-  .designed-home .dh-models { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .designed-home .dh-models { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .designed-home .dh-models-group { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .designed-home .dh-clients ul { gap: 10px 20px; }
+  .designed-home .dh-clients li + li::before { content: none; }
   .designed-home .dh-how { padding-block: 72px; }
   .designed-home .dh-how-grid { gap: 44px; }
   .designed-home .dh-how-lead { font-size: 16px; }

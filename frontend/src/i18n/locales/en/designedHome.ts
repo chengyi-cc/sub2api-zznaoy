@@ -14,10 +14,10 @@ export default {
   terminalLabel: 'Setup examples',
   onlyChange: 'only change this',
   claudeComment: 'Set two environment variables',
-  modelsLabel: 'Supported',
-  allModels: 'All models',
+  modelsLabel: 'Models',
+  clientsLabel: 'Works with',
+  openaiCompatible: 'OpenAI-compatible clients',
   how: {
-    label: 'How it works',
     titleLead: 'When a route stalls,',
     titleAccent: 'requests take another.',
     lead: 'The request path selects the protocol and reaches the matching model. Behind it sits a pool of upstream routes: if one is rate-limited or fails, the request moves on to the next.',

@@ -15,9 +15,9 @@ export default {
   onlyChange: '只改这里',
   claudeComment: '在终端里设置两个环境变量',
   modelsLabel: '已接入',
-  allModels: '全部模型',
+  clientsLabel: '已支持',
+  openaiCompatible: 'OpenAI 兼容客户端',
   how: {
-    label: '工作方式',
     titleLead: '一条线路卡住，',
     titleAccent: '请求自动换路。',
     lead: '按请求路径识别协议，转给对应模型。背后是一组上游线路，某条限流或出错时，请求自动转到下一条。',
