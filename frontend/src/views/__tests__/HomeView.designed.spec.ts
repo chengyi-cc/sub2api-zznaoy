@@ -197,8 +197,9 @@ describe('designed homepage', () => {
     expect(wrapper.findAll('.dh-clients [data-client]').map(c => c.text())).toEqual(['Claude Code', 'Codex', 'Gemini CLI', 'OpenAI 兼容客户端'])
   })
 
-  it('draws the routing diagram and shows the failover state when motion is reduced', () => {
+  it('draws the routing diagram and shows the failover state when motion is reduced', async () => {
     const wrapper = mountHome()
+    await flushPromises()
     const flow = wrapper.get('[data-testid="home-flow"]')
     expect(flow.findAll('.dh-f-tool')).toHaveLength(4)
     expect(flow.findAll('.dh-f-line')).toHaveLength(4 + 3)
