@@ -6,6 +6,7 @@ import "strings"
 // entry in the official Codex catalog, openai/codex rust-v0.172.0
 // codex-rs/models-manager/models.json.
 var codexCatalogResponsesLite = map[string]bool{
+	"gpt-6.3-astra":            true, // [fork] rust-v0.177.3 目录（上游 codex_gpt63_astra.json）
 	"gpt-6.2-sol":              true,
 	"gpt-6.2-astra":            true,
 	"gpt-6-astra":              true,
