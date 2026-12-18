@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -101,7 +102,16 @@ func moveCodexInstructionsToInputPrefix(reqBody map[string]any) bool {
 		"content": []any{map[string]any{"type": "input_text", "text": text}},
 	}
 	input, _ := reqBody["input"].([]any)
-	reqBody["input"] = append([]any{message}, input...)
+	// 与上游一致：开头的 configuration_update 留在基础提示词之前。
+	pos := 0
+	for pos < len(input) {
+		item, _ := input[pos].(map[string]any)
+		if item["type"] != responsesConfigurationUpdate {
+			break
+		}
+		pos++
+	}
+	reqBody["input"] = slices.Insert(input, pos, any(message))
 	return true
 }
 
