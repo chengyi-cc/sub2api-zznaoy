@@ -53,6 +53,7 @@ type Group struct {
 	ImagePrice1K                 *float64
 	ImagePrice2K                 *float64
 	ImagePrice4K                 *float64
+	ImagePrice8K                 *float64
 	BatchImageDiscountMultiplier float64
 	BatchImageHoldMultiplier     float64
 	VideoRateIndependent         bool
@@ -175,6 +176,8 @@ func (g *Group) GetImagePrice(imageSize string) *float64 {
 		return g.ImagePrice2K
 	case "4K":
 		return g.ImagePrice4K
+	case "8K":
+		return g.ImagePrice8K
 	default:
 		return g.ImagePrice2K
 	}
@@ -457,11 +460,11 @@ func NormalizePeakRateConfig(enabled bool, schedule, start, end string, peakRate
 	return enabled, schedule, start, end, peakRate
 }
 
-// computePeakAwareMultipliers 计算最终 token 倍率与图片按次倍率。
+// computePeakAwareMultipliers 计算最终 token 倍率与图片倍率。
 // base 为平时倍率（用户专属 ?? 分组默认 ?? 系统默认，不含高峰），override 为用户在 apiKey 分组上的专属覆盖。
 // 图片按次倍率基于 base 现算、不受高峰影响；token 倍率在高峰时段替换为 Group.peakRateFor(override)。
 // gateway_service.recordUsageCore、openai_gateway_service.RecordUsage 与在途预扣共用此函数，
-// 锁死"高峰只作用于 token 倍率、图片按次倍率不受影响"——任何调换都会被 group_peak_rate_test 覆盖。
+// 图片按张计费和使用独立倍率的生图 token 不受高峰影响，其余生图 token 沿用最终 token 倍率。
 func computePeakAwareMultipliers(apiKey *APIKey, override UserGroupRateOverride, base float64, now time.Time) (text, image float64) {
 	image = resolveImageRateMultiplier(apiKey, base)
 	text = base

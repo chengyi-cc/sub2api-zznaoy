@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/adminaccess"
 	"github.com/stretchr/testify/require"
 )
 
@@ -168,7 +169,7 @@ func TestOpenAIQuotaRecoveryUsagePayloadPresence(t *testing.T) {
 }
 
 func TestOpenAIQuotaRecoveryQueryUsage(t *testing.T) {
-	for _, mode := range []string{"recovered", "rearmed", "same deadline rearmed", "write failed", "clear failed", "429", "missing data"} {
+	for _, mode := range []string{"recovered", "scoped read", "rearmed", "same deadline rearmed", "write failed", "clear failed", "429", "missing data"} {
 		t.Run(mode, func(t *testing.T) {
 			repo := &quotaRecoveryTestRepo{account: quotaRecoveryAccount()}
 			if mode == "write failed" {
@@ -207,7 +208,20 @@ func TestOpenAIQuotaRecoveryQueryUsage(t *testing.T) {
 			}))
 			defer srv.Close()
 			svc := NewOpenAIQuotaService(repo, nil, NewOpenAITokenProvider(repo, cache, nil), newQuotaRedirectingFactory(srv), nil)
-			_, err := svc.QueryUsage(context.Background(), 123)
+			ctx := context.Background()
+			if mode == "scoped read" {
+				ctx = adminaccess.WithPrincipal(ctx, &adminaccess.Principal{Policy: adminaccess.Policy{
+					Rules: []adminaccess.Rule{{
+						Permissions: []string{"openai.quota.read"}, IncludeUngrouped: true,
+						AccountTypes: []string{AccountTypeOAuth}, Platforms: []string{PlatformOpenAI},
+					}},
+				}})
+			}
+			_, err := svc.QueryUsage(ctx, 123)
+			if mode == "scoped read" {
+				require.Zero(t, repo.writes)
+				require.Zero(t, repo.clears)
+			}
 			if mode == "429" {
 				require.Error(t, err)
 			} else {

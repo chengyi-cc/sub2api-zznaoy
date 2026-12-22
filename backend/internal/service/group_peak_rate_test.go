@@ -325,6 +325,8 @@ func TestPeakMultiplier_GatewayBillingSequence(t *testing.T) {
 func TestPeakMultiplier_SnapshotRoundTrip(t *testing.T) {
 	group := newPeakGroup(true, "14:00", "18:00", 3.0)
 	group.PeakSchedule = PeakScheduleDeepSeekOfficial
+	price8K := 0.75
+	group.ImagePrice8K = &price8K
 	apiKey := &APIKey{
 		User:  &User{ID: 1, Status: StatusActive, Role: RoleUser},
 		Group: group,
@@ -335,11 +337,20 @@ func TestPeakMultiplier_SnapshotRoundTrip(t *testing.T) {
 	if snapshot == nil || snapshot.Group == nil {
 		t.Fatalf("snapshot or snapshot.Group must not be nil")
 	}
+	// v29 在自有版本和上游中携带不同的分组字段，两个来源的旧缓存都应失效。
+	legacy := *snapshot
+	legacy.Version = 29
+	if _, hit, err := svc.applyAuthCacheEntry("k", &APIKeyAuthCacheEntry{Snapshot: &legacy}); err != nil || hit {
+		t.Fatalf("incompatible v29 snapshot: hit=%v err=%v", hit, err)
+	}
 	restored := svc.snapshotToAPIKey("k", snapshot)
 	if restored.Group == nil {
 		t.Fatalf("restored.Group must not be nil")
 	}
 
+	if price := restored.Group.GetImagePrice("8K"); price == nil || *price != price8K {
+		t.Fatalf("8K price lost in snapshot round-trip: %v", price)
+	}
 	if !restored.Group.PeakRateEnabled ||
 		restored.Group.PeakSchedule != PeakScheduleDeepSeekOfficial ||
 		restored.Group.PeakStart != "14:00" ||
