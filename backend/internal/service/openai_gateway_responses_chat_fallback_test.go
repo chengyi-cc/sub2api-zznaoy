@@ -48,6 +48,50 @@ func TestForwardResponses_ChatFallbackPreservesProvidedStartTime(t *testing.T) {
 	}
 }
 
+func TestForwardResponses_CNGLMFinalCeiling(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, test := range []struct {
+		name, platform, model, effort, ceiling, action, want string
+		denied                                               bool
+	}{
+		{name: "53 native low", platform: PlatformZhipu, model: "glm-5.3", effort: "medium", ceiling: "medium", want: "low"},
+		{name: "older native high", platform: PlatformKimi, model: "glm-4.6", effort: "xhigh", ceiling: "xhigh", want: "high"},
+		{name: "older no tier", platform: PlatformZhipu, model: "glm-4.6", effort: "medium", ceiling: "medium", denied: true},
+		{name: "deny normalized upgrade", platform: PlatformKimi, model: "glm-5.3", effort: "medium", ceiling: "medium", action: "deny", denied: true},
+		{name: "disabled", platform: PlatformZhipu, model: "glm-4.6", effort: "none", ceiling: "low", want: "none"},
+		{name: "OpenAI unchanged", platform: PlatformOpenAI, model: "glm-4.6", effort: "medium", ceiling: "medium", want: "medium"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			body := []byte(fmt.Sprintf(`{"model":%q,"input":"hello","reasoning":{"effort":%q}}`, test.model, test.effort))
+			ctx := WithOpenAIReasoningEffortPolicy(context.Background(), test.ceiling, nil, test.action)
+			account := forceChatResponsesFallbackAccount()
+			account.Platform = test.platform
+			upstream := &httpUpstreamRecorder{resp: &http.Response{
+				StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}},
+				Body: io.NopCloser(strings.NewReader(`{"id":"chatcmpl_policy","choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1}}`)),
+			}}
+			svc := &OpenAIGatewayService{cfg: rawChatCompletionsTestConfig(), httpUpstream: upstream}
+			ginContext := adaptiveProtocolTestContext("/v1/responses", body)
+			result, err := svc.forwardResponsesViaRawChatCompletions(ctx, ginContext, account, body, time.Now())
+			if test.denied {
+				var denied *ReasoningEffortOverLimitError
+				require.ErrorAs(t, err, &denied)
+				require.Equal(t, test.effort, denied.Requested)
+				require.Equal(t, test.ceiling, denied.Max)
+				require.Equal(t, http.StatusForbidden, ginContext.Writer.Status())
+				require.Nil(t, result)
+				require.Empty(t, upstream.requests)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			require.Len(t, upstream.requests, 1)
+			require.Equal(t, test.want, gjson.GetBytes(upstream.lastBody, "reasoning_effort").String())
+			require.Equal(t, test.want, optionalStringValue(result.ReasoningEffort))
+		})
+	}
+}
+
 func TestForwardResponses_ForceChatCompletionsRoutesNonStreamingToChatCompletions(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -87,6 +131,7 @@ func TestForwardResponses_ForceChatCompletionsRoutesNonStreamingToChatCompletion
 	require.Equal(t, "priority", *result.ServiceTier)
 	require.Equal(t, "default", result.UpstreamResponseServiceTier)
 	require.False(t, result.Stream)
+	require.True(t, result.ImageCountUnmeasured)
 }
 
 func TestForwardResponses_ChatFallbackRecordsSerializedReasoningEffort(t *testing.T) {
@@ -263,6 +308,7 @@ func TestForwardResponses_ForceChatCompletionsRoutesStreamingToChatCompletions(t
 	require.Equal(t, 3, result.Usage.OutputTokens)
 	require.True(t, result.Stream)
 	require.NotNil(t, result.FirstTokenMs)
+	require.True(t, result.ImageCountUnmeasured)
 }
 
 func TestForwardResponses_ChatFallbackRejectsInvalidToolArgumentsAtOutputLimit(t *testing.T) {
@@ -406,6 +452,7 @@ func TestForwardResponses_ForceChatCompletionsCountsInlineImageForBilling(t *tes
 	require.Equal(t, 1, result.ImageCount)
 	require.Equal(t, "gpt-image-2", result.BillingModel)
 	require.False(t, result.Stream)
+	require.False(t, result.ImageCountUnmeasured)
 }
 
 func TestForwardResponses_ForceChatCompletionsCountsInlineImageForBillingStreaming(t *testing.T) {
@@ -447,6 +494,7 @@ func TestForwardResponses_ForceChatCompletionsCountsInlineImageForBillingStreami
 	require.Equal(t, 1, result.ImageCount)
 	require.Equal(t, "gpt-image-2", result.BillingModel)
 	require.True(t, result.Stream)
+	require.False(t, result.ImageCountUnmeasured)
 }
 
 func forceChatResponsesFallbackAccount() *Account {

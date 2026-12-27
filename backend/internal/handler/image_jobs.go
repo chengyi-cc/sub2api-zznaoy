@@ -75,7 +75,7 @@ func (h *OpenAIGatewayHandler) ensureImageJobsState() (*imageJobsState, error) {
 	return state, nil
 }
 
-// StartImageJobsCleaner 由构造函数启动一次，传入根 ctx，绑进程生命周期。
+// StartImageJobsCleaner 在服务初始化时启动一次，随传入的 ctx 结束。
 func (h *OpenAIGatewayHandler) StartImageJobsCleaner(ctx context.Context) {
 	state, err := h.ensureImageJobsState()
 	if err != nil {

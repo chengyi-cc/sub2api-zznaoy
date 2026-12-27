@@ -33,6 +33,9 @@ func (s *OpenAIGatewayService) forwardResponsesViaRawChatCompletions(
 	body []byte,
 	startTime time.Time,
 ) (*OpenAIForwardResult, error) {
+	if diagnosticRequestedReasoningEffortFromContext(ctx) == nil {
+		ctx = WithRawRequestedReasoningEffort(ctx, body)
+	}
 	var responsesReq apicompat.ResponsesRequest
 	if err := json.Unmarshal(body, &responsesReq); err != nil {
 		writeOpenAIResponsesFallbackError(c, http.StatusBadRequest, "invalid_request_error", "Failed to parse request body")
@@ -124,6 +127,20 @@ func (s *OpenAIGatewayService) forwardResponsesViaRawChatCompletions(
 	chatBody, err := json.Marshal(chatReq)
 	if err != nil {
 		return nil, fmt.Errorf("marshal chat completions fallback request: %w", err)
+	}
+	if IsCNProvider(account.Platform) {
+		if normalized, changed := NormalizeGLMOpenAIReasoningEffort(chatBody, upstreamModel); changed {
+			chatBody = normalized
+		}
+		capped, _, policyErr := applyFinalOpenAIReasoningEffortCeiling(ctx, account, chatBody, upstreamModel)
+		if policyErr != nil {
+			if IsReasoningEffortPolicyDenied(policyErr) {
+				MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalPolicyDenied)
+				writeOpenAIResponsesFallbackError(c, http.StatusForbidden, "permission_error", policyErr.Error())
+			}
+			return nil, policyErr
+		}
+		chatBody = capped
 	}
 	chatBody, err = s.applyOpenAIFastPolicyToBody(ctx, account, upstreamModel, chatBody)
 	if err != nil {
@@ -231,6 +248,8 @@ func (s *OpenAIGatewayService) bufferChatCompletionsAsResponses(
 		Stream:                        false,
 		Duration:                      time.Since(startTime),
 	}
+	// Chat 兼容上游可能用无法识别的格式返回图片，未识别到内嵌图片不等于确认零图。
+	result.ImageCountUnmeasured = imageCounter.Count() == 0
 	if imageCount := imageCounter.Count(); imageCount > 0 {
 		result.ImageCount = imageCount
 		result.ImageSize = imageSizeTier
@@ -267,6 +286,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsResponses(
 		if result == nil {
 			return result
 		}
+		result.ImageCountUnmeasured = imageCounter.Count() == 0
 		if imageCount := imageCounter.Count(); imageCount > 0 {
 			result.ImageCount = imageCount
 			result.ImageSize = imageSizeTier
@@ -341,7 +361,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsResponses(
 		}), fmt.Errorf("stream usage incomplete: %w", scan.Err)
 	}
 	if err := state.ValidateToolCallArguments(); err != nil {
-		return &OpenAIForwardResult{
+		return applyImageBilling(&OpenAIForwardResult{
 			RequestID:                     requestID,
 			UpstreamHeaders:               resp.Header,
 			Usage:                         scan.Usage,
@@ -356,7 +376,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsResponses(
 			Stream:                        true,
 			Duration:                      time.Since(startTime),
 			FirstTokenMs:                  scan.FirstTokenMs,
-		}, fmt.Errorf("invalid tool call arguments from upstream: %w", err)
+		}), fmt.Errorf("invalid tool call arguments from upstream: %w", err)
 	}
 
 	finalEvents := apicompat.FinalizeChatCompletionsResponsesStream(state)

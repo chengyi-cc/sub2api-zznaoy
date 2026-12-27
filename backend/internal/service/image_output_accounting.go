@@ -167,6 +167,17 @@ func (c *openAIImageOutputCounter) addMarkdownImageDataURLs(content string) {
 	}
 }
 
+func isPartialOpenAIImageOutputItem(item gjson.Result, itemType string) bool {
+	if strings.Contains(strings.ToLower(itemType), "partial_image") {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(item.Get("status").String())) {
+	case "partial_image", "in_progress", "generating":
+		return true
+	}
+	return item.Get("partial_image_b64").Exists() || item.Get("partial_image_index").Exists()
+}
+
 func (c *openAIImageOutputCounter) addImageOutputItem(item gjson.Result) {
 	if !item.Exists() || !item.IsObject() {
 		return
@@ -175,7 +186,7 @@ func (c *openAIImageOutputCounter) addImageOutputItem(item gjson.Result) {
 	if itemType != "" && itemType != "image_generation_call" && itemType != "image_generation.completed" && itemType != "image_edit.completed" {
 		return
 	}
-	if strings.Contains(strings.ToLower(item.Raw), "partial_image") {
+	if isPartialOpenAIImageOutputItem(item, itemType) {
 		return
 	}
 	result := strings.TrimSpace(item.Get("result").String())
@@ -244,4 +255,14 @@ func collectOpenAIImageOutputSizesFromSSEBody(body string) []string {
 	counter := newOpenAIImageOutputCounter()
 	counter.AddSSEBody(body)
 	return counter.Sizes()
+}
+
+func applyOpenAIImageOutputsToResult(result *OpenAIForwardResult, counter *openAIImageOutputCounter) {
+	if result == nil || counter == nil {
+		return
+	}
+	if imageCount := counter.Count(); imageCount > 0 {
+		result.ImageCount = imageCount
+		result.ImageOutputSizes = counter.Sizes()
+	}
 }

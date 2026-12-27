@@ -233,7 +233,9 @@ func (s *OpenAIGatewayService) forwardExcelBPS(ctx context.Context, c *gin.Conte
 	encryptedScope := ""
 	if identity != "" {
 		encryptedScope = "excel-bps:" + scope + "/owner:" + openAIEncryptedContentDigest(accountID+"\x00"+model)
-		invalid := s.sessionInvalidEncryptedContentDigests(0, encryptedScope)
+		// The scope already includes the caller key. Do not import account-wide
+		// observations from the ordinary Responses transport.
+		invalid := s.invalidEncryptedContentDigestsForAccount(0, encryptedScope, 0, account.ID)
 		upstreamBody, _ = excelBPSDropRejectedReasoning(upstreamBody, invalid)
 	}
 	imageScope := excelBPSAttachmentScope{account.ID, getAPIKeyIDFromContext(c), accountID}
@@ -603,7 +605,7 @@ func (s *OpenAIGatewayService) forwardExcelBPS(ctx context.Context, c *gin.Conte
 	// A rejected request alone does not prove recovery works. Remember only
 	// digests whose removal led to a fully completed response.
 	if encryptedScope != "" && len(recoveredDigests) != 0 {
-		s.markOpenAIWSInvalidEncryptedContentLineage(0, encryptedScope, recoveredDigests)
+		s.markOpenAIWSInvalidEncryptedContentLineageForAccount(0, encryptedScope, 0, account.ID, recoveredDigests, false)
 	}
 	s.bindHTTPResponseAccount(ctx, c, account, result.ResponseID)
 	return result, nil

@@ -124,6 +124,8 @@ func TestOpenAIRPMSchedulerSpreadsLoadAndPreservesLastHeadroom(t *testing.T) {
 			selection, err := selectAccount()
 			require.NoError(t, err)
 			require.Equal(t, int64(2), selection.Account.ID, "near-full sticky account must yield to cooler capacity")
+			require.True(t, selection.PreserveStickyBinding(), "temporary RPM spillover must keep the original session")
+			require.Equal(t, int64(1), s.cache.(*schedulerTestGatewayCache).sessionBindings["openai:rpm_session"])
 			cache.counts[2] = 10
 			selection, err = selectAccount()
 			require.NoError(t, err)
