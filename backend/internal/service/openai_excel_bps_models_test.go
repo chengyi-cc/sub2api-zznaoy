@@ -68,11 +68,13 @@ func TestExcelBPSModelScopePreservesNativeTransport(t *testing.T) {
 	native.Extra["openai_passthrough"] = false
 	require.Equal(t, true, a.Extra["openai_passthrough"])
 	require.Nil(t, (*Account)(nil).forOpenAIModel("gpt-6-sol"))
-	svc := openAIClientToolsTestService(nil)
+	svc := &OpenAIGatewayService{cfg: newSchedulerTestOpenAIWSV2Config()}
 	svc.cfg.Gateway.OpenAIWS.ModeRouterV2Enabled = true
 	for _, model := range []string{"gpt-6-luna", "gpt-6-astra", "gpt-6-sol"} {
 		require.Equal(t, model == "gpt-6-luna", svc.isOpenAIAccountTransportCompatible(a, OpenAIUpstreamTransportResponsesWebsocketV2Ingress, model))
 	}
+	svc.cfg.Gateway.OpenAIWS.Enabled = false
+	require.False(t, svc.isOpenAIAccountTransportCompatible(a, OpenAIUpstreamTransportResponsesWebsocketV2Ingress, "gpt-6-luna"))
 }
 
 func TestExcelBPSModelRoutingActualForward(t *testing.T) {
@@ -143,20 +145,25 @@ func TestExcelBPSWebsocketModelSwitchGuard(t *testing.T) {
 
 func TestExcelBPSAccountProbeRespectsModelSelection(t *testing.T) {
 	for _, tt := range []struct {
-		model    string
-		selected bool
-		host     string
+		model, mapped, expected string
+		selected                bool
+		host                    string
 	}{
-		{"gpt-6-astra", true, "bps.openai.com"},
-		{"gpt-6-astra", false, "chatgpt.com"},
-		{"gpt-6-sol", false, "chatgpt.com"},
-		{"gpt-6-sol", true, "bps.openai.com"},
+		{"gpt-6-astra", "", "gpt-6-astra", true, "bps.openai.com"},
+		{"gpt-6-astra", "", "gpt-6-astra", false, "chatgpt.com"},
+		{"gpt-6-sol", "", "gpt-6-sol", false, "chatgpt.com"},
+		{"gpt-6-sol", "", "gpt-6-sol", true, "bps.openai.com"},
+		{"alias", "gpt-6-astra", "gpt-6-astra", true, "bps.openai.com"},
+		{"gpt-6-luna", "gpt-6-astra", "gpt-6-luna", false, "chatgpt.com"},
 	} {
 		t.Run(tt.model+"/"+tt.host, func(t *testing.T) {
 			a := excelAccount()
+			if tt.mapped != "" {
+				a.Credentials["model_mapping"] = map[string]any{tt.model: tt.mapped}
+			}
 			a.Extra["openai_excel_bps_models"] = []string{}
 			if tt.selected {
-				a.Extra["openai_excel_bps_models"] = []string{tt.model}
+				a.Extra["openai_excel_bps_models"] = []string{tt.expected}
 			}
 			wire := `data: {"type":"response.output_text.delta","delta":"CANDY_RESULT=21"}
 
@@ -171,7 +178,7 @@ data: {"type":"response.completed","response":{"id":"resp_probe","status":"compl
 			c.Set(candyTestContextKey, &candyTestState{started: time.Now()})
 			require.NoError(t, s.testOpenAIAccountConnection(c, a, tt.model, "", AccountTestModeCandy))
 			require.Equal(t, tt.host, upstream.lastReq.URL.Host)
-			require.Equal(t, tt.model, gjson.GetBytes(upstream.lastBody, "model").String())
+			require.Equal(t, tt.expected, gjson.GetBytes(upstream.lastBody, "model").String())
 			require.Contains(t, string(upstream.lastBody), candyTestPrompt[:30])
 			require.Equal(t, "pass", candyState(c).result.Verdict)
 			require.True(t, a.IsExcelBPSEnabled())
